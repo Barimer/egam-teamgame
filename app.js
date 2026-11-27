@@ -1,57 +1,26 @@
 'use strict';
 
-const STORAGE_KEY = 'sherlock-case-board-v1';
-const POINTS = [10, 20, 40, 50];
+const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
+const STORAGE_KEY = 'sherlock-case-board-v2';
+const POINTS = [20, 30, 50, 100];
 const DEFAULT_CATEGORIES = [
-  {
-    id: 'deduction', name: '추리의 방', english: 'DEDUCTION', icon: 'detective',
-    questions: [
-      ['사라진 열쇠', '열쇠는 빨간 상자 또는 파란 상자 안에 있습니다.\n빨간 상자에는 “열쇠는 이 상자에 없다”라고 적혀 있고, 이 문장은 참입니다. 열쇠는 어디에 있을까요?', '파란 상자'],
-      ['세 명의 용의자', '용의자는 A, B, C 중 한 명입니다. A는 범인이 아니고, B도 범인이 아닙니다. 범인은 누구일까요?', 'C'],
-      ['진실을 말하는 사람', 'A, B, C 중 범인은 한 명입니다. A와 B는 각각 “범인은 B야”라고 말하고, C는 “범인은 A야”라고 말합니다. 세 말 중 정확히 하나만 참이라면 범인은 누구일까요?', 'A. A가 범인이면 C만 참을 말합니다. B가 범인이면 두 사람이 참이고, C가 범인이면 모두 거짓입니다.'],
-      ['한 사람의 범인', 'A, B, C 중 범인은 한 명입니다. A는 “나는 범인이 아니야”, B는 “범인은 C야”, C는 “B의 말은 거짓이야”라고 말합니다. 세 말 중 단 하나만 참이라면 범인은 누구일까요?', 'A. B와 C의 말은 서로 반대이므로 둘 중 하나는 반드시 참입니다. 따라서 A의 말은 거짓입니다.']
-    ]
-  },
-  {
-    id: 'cipher', name: '암호 해독', english: 'THE CIPHER', icon: 'key',
-    questions: [
-      ['알파벳 숫자', 'A=1, B=2, C=3일 때, D의 숫자는 무엇일까요?', '4'],
-      ['숫자 암호', '다음 숫자에 들어갈 수는 무엇일까요?\n2, 4, 8, 16, ?', '32. 앞 숫자에 2를 곱합니다.'],
-      ['한 칸의 비밀', '각 알파벳을 한 칸씩 뒤로 밀어 만든 암호가 DBU입니다. 원래 단어는 무엇일까요?\n예: B → A', 'CAT'],
-      ['단서를 읽어라', '다음 수열의 빈칸을 채워 보세요.\n1, 11, 21, 1211, 111221, ?', '312211. 앞 숫자를 순서대로 읽어 “1이 세 개, 2가 두 개, 1이 한 개”라고 씁니다.']
-    ]
-  },
-  {
-    id: 'observation', name: '관찰의 기술', english: 'OBSERVATION', icon: 'eye',
-    questions: [
-      ['베이커 스트리트', 'BAKER STREET에 들어 있는 알파벳은 모두 몇 글자일까요? 공백은 세지 않습니다.', '11글자'],
-      ['숨어 있는 숫자', '다음 숫자에서 7은 모두 몇 번 등장할까요?\n7 · 2 · 7 · 4 · 7 · 1 · 7', '4번'],
-      ['도형의 순서', '다음 도형을 보고, 왼쪽에서 일곱 번째 도형을 말해 주세요.\n△  ○  □  △  □  ○  △  ○  □', '△'],
-      ['다른 단서 찾기', '다음 네 묶음 중 나머지와 다른 것은 몇 번째일까요?\n① 7319  ② 7319  ③ 7391  ④ 7319', '③']
-    ]
-  },
-  {
-    id: 'mission', name: '현장 미션', english: 'FIELD MISSION', icon: 'notebook',
-    questions: [
-      ['탐정의 인사', '팀원 모두가 동시에 같은 탐정 포즈를 취하세요. 진행자가 성공 여부를 판정합니다.', '팀원 모두가 같은 포즈를 취하면 성공'],
-      ['말없는 정렬', '말하지 않고 생일이 빠른 순서대로 한 줄로 서세요. 제한 시간은 진행자가 정합니다.', '진행자가 생일 순서를 확인합니다.'],
-      ['기억의 릴레이', '팀원들이 돌아가며 “셜록”, “왓슨”을 번갈아 총 10번 끊기지 않고 말하세요.', '순서가 틀리거나 끊기지 않고 10번 말하면 성공'],
-      ['사건 현장 재현', '팀원 전원이 참여해 몸으로 하나의 돋보기를 표현하세요. 제한 시간은 30초입니다.', '30초 안에 팀원 전원이 참여해 돋보기를 만들면 성공']
-    ]
-  }
+  { id: 'audio', name: '청각 단서', english: 'SOUND EVIDENCE', icon: 'ear' },
+  { id: 'visual', name: '시각 단서', english: 'VISUAL EVIDENCE', icon: 'eye' },
+  { id: 'field', name: '현장 검증', english: 'FIELD WORK', icon: 'notebook' },
+  { id: 'mystery', name: '??', english: 'CLASSIFIED', icon: 'search' }
 ];
 
 function makeInitialState() {
   return {
-    version: 1,
+    version: 2,
     soundEnabled: true,
     teams: Array.from({ length: 8 }, (_, index) => ({ id: 'team-' + (index + 1), name: (index + 1) + '팀', score: 0 })),
     currentTeamId: 'team-1',
-    categories: DEFAULT_CATEGORIES.map(category => ({
+    categories: DEFAULT_CATEGORIES.map((category, categoryIndex) => ({
       id: category.id, name: category.name, english: category.english, icon: category.icon,
-      questions: category.questions.map((question, index) => ({
-        id: category.id + '-' + POINTS[index], points: POINTS[index], title: question[0], prompt: question[1],
-        answer: question[2], solved: false, solvedBy: null, attempts: []
+      questions: POINTS.map((points, index) => ({
+        id: category.id + '-' + (index + 1), points: categoryIndex === 3 ? null : points,
+        title: '', prompt: '', answer: '', solved: false, solvedBy: null, attempts: []
       }))
     })),
     events: []
@@ -66,23 +35,39 @@ function id() {
   return (window.crypto && typeof window.crypto.randomUUID === 'function') ? window.crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
 }
 function isText(value, max, required) { return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0); }
+function isPointValue(value) { return Number.isSafeInteger(value) && value > 0 && value <= 1000000; }
+function hasReadyQuestion(question) { return question.prompt.trim().length > 0 && isPointValue(question.points); }
+
+function isValidTeams(data) {
+  if (!data || !Array.isArray(data.teams) || data.teams.length < 1 || data.teams.length > 20) return false;
+  const ids = new Set();
+  return data.teams.every(team => team && isText(team.id, 100, true) && !ids.has(team.id) && ids.add(team.id) &&
+    isText(team.name, 24, true) && Number.isSafeInteger(team.score) && Math.abs(team.score) <= 10000000) &&
+    ids.has(data.currentTeamId);
+}
+
+function migrateLegacyState(legacy) {
+  if (!legacy || legacy.version !== 1 || !isValidTeams(legacy)) return null;
+  const migrated = makeInitialState();
+  migrated.teams = clone(legacy.teams);
+  migrated.currentTeamId = legacy.currentTeamId;
+  migrated.soundEnabled = legacy.soundEnabled !== false;
+  return migrated;
+}
 
 // Backups are validated before replacing the current game.
 function isValidState(data) {
-  if (!data || data.version !== 1 || !Array.isArray(data.teams) || data.teams.length < 1 || data.teams.length > 20 ||
+  if (!data || data.version !== 2 || !isValidTeams(data) ||
       !Array.isArray(data.categories) || data.categories.length !== 4 || !Array.isArray(data.events) || data.events.length > 5000) return false;
-  const teamIds = new Set();
-  if (!data.teams.every(team => team && isText(team.id, 100, true) && !teamIds.has(team.id) && teamIds.add(team.id) &&
-    isText(team.name, 24, true) && Number.isSafeInteger(team.score) && Math.abs(team.score) <= 10000000)) return false;
-  if (!teamIds.has(data.currentTeamId)) return false;
   const questionIds = new Set();
   const categoryIds = new Set();
-  const icons = ['fingerprint', 'key', 'eye', 'star', 'detective', 'notebook'];
-  if (!data.categories.every(category => category && isText(category.id, 100, true) && !categoryIds.has(category.id) && categoryIds.add(category.id) &&
+  const icons = ['fingerprint', 'key', 'eye', 'star', 'detective', 'notebook', 'ear', 'search'];
+  if (!data.categories.every((category, categoryIndex) => category && isText(category.id, 100, true) && !categoryIds.has(category.id) && categoryIds.add(category.id) &&
     isText(category.name, 30, true) && isText(category.english, 40, true) && icons.includes(category.icon) && Array.isArray(category.questions) &&
     category.questions.length === 4 && category.questions.every((question, index) => {
-      if (!question || !isText(question.id, 100, true) || questionIds.has(question.id) || question.points !== POINTS[index] ||
-        !isText(question.title, 80, true) || !isText(question.prompt, 2000, true) || !isText(question.answer, 2000, true) ||
+      const validPoints = question && (categoryIndex < 3 ? question.points === POINTS[index] : question.points === null || isPointValue(question.points));
+      if (!question || !isText(question.id, 100, true) || questionIds.has(question.id) || !validPoints ||
+        !isText(question.title, 80, false) || !isText(question.prompt, 2000, false) || !isText(question.answer, 2000, false) ||
         typeof question.solved !== 'boolean' || !Array.isArray(question.attempts) || question.attempts.length > 5000) return false;
       questionIds.add(question.id);
       if (question.solvedBy !== null && (!question.solvedBy || !isText(question.solvedBy.id, 100, true) || !isText(question.solvedBy.name, 24, true))) return false;
@@ -101,6 +86,14 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (isValidState(parsed)) return parsed;
+    }
+    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyRaw) {
+      const migrated = migrateLegacyState(JSON.parse(legacyRaw));
+      if (migrated) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated)); } catch (error) { console.warn('새 보드 저장 실패', error); }
+        return migrated;
+      }
     }
   } catch (error) { console.warn('저장된 기록을 불러오지 못했습니다.', error); }
   return makeInitialState();
@@ -151,26 +144,31 @@ function nextEligibleTeam(question, teamId, includeCurrent) {
   return null;
 }
 function scoreText(score) { return new Intl.NumberFormat('ko-KR').format(score); }
+function pointLabel(question) { return question.points === null ? '??' : String(question.points); }
+function questionTitle(category, question) {
+  return question.title.trim() || '문제 ' + (category.questions.findIndex(item => item.id === question.id) + 1);
+}
 
 function renderBoard() {
   const board = byId('boardGrid');
   board.innerHTML = state.categories.map(category => {
-    const displayIcon = category.id === 'deduction' ? 'detective' : category.id === 'mission' ? 'notebook' : category.icon;
     const tiles = category.questions.map(question => {
       const exhausted = !question.solved && state.teams.every(team => hasAttempted(question, team.id));
-      const label = escapeHtml(category.name + ' ' + question.points + '점 ' + (question.solved ? '해결 완료' : exhausted ? '모든 팀 도전 완료, 문제 보기' : '문제 열기'));
+      const points = pointLabel(question);
+      const label = escapeHtml(category.name + ' ' + questionTitle(category, question) + ' ' +
+        (question.points === null ? '배점 미정 ' : points + '점 ') + (question.solved ? '해결 완료' : exhausted ? '모든 팀 도전 완료, 문제 보기' : '문제 열기'));
       const inside = question.solved
-        ? '<svg><use href="#i-check"></use></svg><span class="points">해결 완료</span><span class="pts">' + question.points + ' POINTS</span>'
-        : exhausted ? '<span class="tile-content"><span class="points">도전 종료</span><span class="pts">' + question.points + ' POINTS</span></span>'
-        : '<span class="tile-content"><span class="points">' + question.points + '</span><span class="pts">POINTS</span></span>';
+        ? '<svg><use href="#i-check"></use></svg><span class="points">해결 완료</span><span class="pts">' + points + ' POINTS</span>'
+        : exhausted ? '<span class="tile-content"><span class="points">도전 종료</span><span class="pts">' + points + ' POINTS</span></span>'
+        : '<span class="tile-content"><span class="points">' + points + '</span><span class="pts">POINTS</span></span>';
       return '<div class="tile-wrap" data-magnetic><button type="button" class="case-tile' + (question.solved ? ' solved' : exhausted ? ' exhausted' : '') +
         '" data-question="' + escapeHtml(question.id) + '" aria-label="' + label + '"' + (question.solved ? ' disabled' : '') + '>' + inside + '</button></div>';
     }).join('');
-    return '<div class="category"><div class="category-heading"><svg><use href="#i-' + escapeHtml(displayIcon) +
+    return '<div class="category"><div class="category-heading"><svg><use href="#i-' + escapeHtml(category.icon) +
       '"></use></svg><strong>' + escapeHtml(category.name) + '</strong><small>' + escapeHtml(category.english) + '</small></div>' + tiles + '</div>';
   }).join('');
   const remaining = state.categories.reduce((sum, category) => sum + category.questions.filter(question =>
-    !question.solved && state.teams.some(team => !hasAttempted(question, team.id))).length, 0);
+    !question.solved && hasReadyQuestion(question) && state.teams.some(team => !hasAttempted(question, team.id))).length, 0);
   byId('remainingCount').textContent = remaining;
   installMagneticTiles(board);
 }
@@ -287,6 +285,12 @@ function renderQuestion() {
   if (!found) { questionDialog.close(); return; }
   const category = found.category;
   const question = found.question;
+  const points = pointLabel(question);
+  const ready = hasReadyQuestion(question);
+  const missingHint = !question.prompt.trim() && question.points === null
+    ? '문제와 배점을 등록하면 점수를 기록할 수 있어요.'
+    : !question.prompt.trim() ? '문제를 등록하면 점수를 기록할 수 있어요.'
+    : question.points === null ? '배점을 정하면 점수를 기록할 수 있어요.' : '';
   const eligible = state.teams.some(team => !hasAttempted(question, team.id));
   const currentEligible = eligible && !hasAttempted(question, state.currentTeamId);
   const attempts = question.attempts.length
@@ -305,19 +309,20 @@ function renderQuestion() {
           escapeHtml(team.name) + '</span>' + (attempted ? '<small>도전 완료</small>' : '') + '</button>';
       }).join('') + '</div>' +
       (eligible
-        ? '<div class="score-actions"><button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible ? ' disabled' : '') +
-          '>오답 <span>−' + question.points + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
-          (!currentEligible ? ' disabled' : '') + '>정답 <span>+' + question.points +
-          '점</span></button></div><p class="score-hint">오답이면 도전하지 않은 다음 팀에 기회가 넘어갑니다. 이미 도전한 팀은 이 문제에 다시 도전할 수 없어요.</p>'
+        ? '<div class="score-actions"><button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
+          '>오답 <span>−' + points + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
+          (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points +
+          '점</span></button></div><p class="score-hint">' + (missingHint || '오답이면 도전하지 않은 다음 팀에 기회가 넘어갑니다. 이미 도전한 팀은 이 문제에 다시 도전할 수 없어요.') + '</p>'
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
   byId('questionContent').innerHTML =
     '<div class="modal-topline"><div class="case-meta"><span>CASE FILE</span><span>' + escapeHtml(category.name) + '</span><span>' +
-    question.points + ' POINTS</span></div><button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
-    '<h2 class="question-heading" id="questionModalTitle">' + escapeHtml(question.title) + '</h2>' +
-    '<div class="question-paper"><p class="question-paper-label">THE QUESTION</p><div class="question-text">' + escapeHtml(question.prompt) + '</div></div>' +
-    '<button type="button" class="answer-toggle" data-action="toggle-answer" aria-expanded="' + answerOpen + '"><span>' +
-    (answerOpen ? '정답 가리기' : '진행자 정답 확인') + '</span><svg><use href="#i-chevron"></use></svg></button>' +
+    points + ' POINTS</span></div><button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
+    '<h2 class="question-heading" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
+    '<div class="question-paper"><p class="question-paper-label">THE QUESTION</p><div class="question-text">' +
+    (question.prompt.trim() ? escapeHtml(question.prompt) : '<span class="question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</span>') + '</div></div>' +
+    '<button type="button" class="answer-toggle" data-action="toggle-answer" aria-expanded="' + answerOpen + '"' + (!question.answer.trim() ? ' disabled' : '') + '><span>' +
+    (!question.answer.trim() ? '정답 미등록' : answerOpen ? '정답 가리기' : '진행자 정답 확인') + '</span><svg><use href="#i-chevron"></use></svg></button>' +
     (answerOpen ? '<p class="answer-box">' + escapeHtml(question.answer) + '</p>' : '') +
     '<hr class="question-divider">' + scoring;
 }
@@ -328,11 +333,12 @@ function scoreQuestion(correct) {
   const team = getTeam(state.currentTeamId);
   if (!found || found.question.solved || !team) return;
   const question = found.question;
+  if (!hasReadyQuestion(question)) { showToast('먼저 문제와 배점을 등록해 주세요.'); return; }
   if (hasAttempted(question, team.id)) { showToast('이미 이 문제에 도전한 팀입니다.'); return; }
   const delta = correct ? question.points : -question.points;
   if (Math.abs(team.score + delta) > 10000000) { showToast('점수의 허용 범위를 초과했습니다.'); return; }
   lastScoredAt = Date.now();
-  const event = { id: id(), teamId: team.id, teamName: team.name, questionId: question.id, title: question.title,
+  const event = { id: id(), teamId: team.id, teamName: team.name, questionId: question.id, title: questionTitle(found.category, question),
     categoryName: found.category.name, prevTeamId: state.currentTeamId, correct, delta, time: Date.now() };
   team.score += delta;
   question.attempts.push({ eventId: event.id, teamId: team.id, teamName: team.name, correct, delta });
@@ -454,6 +460,8 @@ function captureCategoryDraft() {
       question.title = questionElement.querySelector('.question-title-input').value;
       question.prompt = questionElement.querySelector('.question-prompt-input').value;
       question.answer = questionElement.querySelector('.question-answer-input').value;
+      const pointsInput = questionElement.querySelector('.question-points-input');
+      if (pointsInput) question.points = pointsInput.value.trim() === '' ? null : Number(pointsInput.value);
     });
   });
 }
@@ -474,25 +482,36 @@ function renderTeamsEditor() {
     '<button class="modal-primary" type="button" data-setting-action="save-teams">팀 설정 저장</button></div>';
 }
 function renderQuestionsEditor() {
-  return '<p class="setting-description">기본 문제는 예시입니다. 사건 이름, 문제와 정답을 행사에 맞게 바꿔 주세요. 점수는 각 유형마다 10 · 20 · 40 · 50점으로 고정됩니다.</p>' +
-    categoryDraft.map(category => '<details class="editor-category" data-id="' + escapeHtml(category.id) + '"><summary>' +
+  return '<p class="setting-description">문제와 정답은 비어 있습니다. 준비된 문제부터 입력할 수 있어요. 앞의 세 유형은 20 · 30 · 50 · 100점이며, 네 번째 유형은 문제별 배점을 나중에 정할 수 있습니다.</p>' +
+    categoryDraft.map((category, categoryIndex) => '<details class="editor-category" data-id="' + escapeHtml(category.id) + '"><summary>' +
       escapeHtml(category.name) + '</summary><div class="category-fields"><label class="editor-label">유형 이름</label><input class="field category-name-input" maxlength="30" aria-label="' +
       escapeHtml(category.name) + ' 유형 이름" value="' + escapeHtml(category.name) + '">' +
-      category.questions.map(question => '<details class="editor-question" data-id="' + escapeHtml(question.id) + '"><summary>' +
-        question.points + '점 · ' + escapeHtml(question.title) + '</summary><div class="editor-question-body">' +
-        '<label class="editor-label">사건 이름</label><input class="field question-title-input" maxlength="80" aria-label="' + question.points +
-        '점 사건 이름" value="' + escapeHtml(question.title) + '"><label class="editor-label">문제 또는 미션</label><textarea class="textarea question-prompt-input" maxlength="2000" aria-label="' +
-        question.points + '점 문제">' + escapeHtml(question.prompt) + '</textarea><label class="editor-label">진행자 정답 또는 성공 기준</label><textarea class="textarea question-answer-input" maxlength="2000" aria-label="' +
-        question.points + '점 정답">' + escapeHtml(question.answer) + '</textarea></div></details>').join('') +
+      category.questions.map((question, index) => '<details class="editor-question" data-id="' + escapeHtml(question.id) + '"><summary>' +
+        '문제 ' + (index + 1) + ' · ' + pointLabel(question) + '점' + (question.title.trim() ? ' · ' + escapeHtml(question.title) : '') +
+        '</summary><div class="editor-question-body">' +
+        (categoryIndex === 3 ? '<label class="editor-label">배점 (미정이면 비워두세요' + (question.attempts.length ? ' · 도전 기록이 있으면 변경할 수 없습니다' : '') +
+          ')</label><input class="field question-points-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="??" aria-label="' +
+          escapeHtml(category.name) + ' 문제 ' + (index + 1) + ' 배점" value="' + (question.points === null ? '' : question.points) + '"' +
+          (question.attempts.length ? ' disabled' : '') + '>' : '') +
+        '<label class="editor-label">사건 이름 (선택)</label><input class="field question-title-input" maxlength="80" aria-label="' + escapeHtml(category.name) +
+        ' 문제 ' + (index + 1) + ' 사건 이름" placeholder="사건 이름" value="' + escapeHtml(question.title) +
+        '"><label class="editor-label">문제 또는 미션</label><textarea class="textarea question-prompt-input" maxlength="2000" aria-label="' +
+        escapeHtml(category.name) + ' 문제 ' + (index + 1) + ' 내용" placeholder="문제를 입력해 주세요">' + escapeHtml(question.prompt) +
+        '</textarea><label class="editor-label">진행자 정답 또는 성공 기준 (선택)</label><textarea class="textarea question-answer-input" maxlength="2000" aria-label="' +
+        escapeHtml(category.name) + ' 문제 ' + (index + 1) + ' 정답" placeholder="정답 또는 성공 기준">' + escapeHtml(question.answer) + '</textarea></div></details>').join('') +
     '</div></details>').join('') +
     '<div class="settings-actions"><button class="modal-primary" type="button" data-setting-action="save-questions">문제 설정 저장</button></div>';
 }
 function renderDataEditor() {
+  let legacyAvailable = false;
+  try { legacyAvailable = Boolean(localStorage.getItem(LEGACY_STORAGE_KEY)); } catch (error) { /* Storage can be unavailable. */ }
   return '<p class="setting-description">기록은 현재 브라우저에 저장됩니다. 행사 전 백업 파일을 내려받아 두면 다른 기기에서 불러올 수 있습니다.</p>' +
     '<div class="settings-section"><h3>게임 기록 백업</h3><p>팀, 점수, 문제와 진행 상태를 JSON 파일로 저장하거나 복원합니다. 불러오면 현재 기록을 덮어씁니다.</p>' +
     '<button class="modal-secondary" type="button" data-setting-action="export">백업 파일 저장</button> ' +
     '<button class="modal-secondary" type="button" data-setting-action="import">백업 파일 불러오기</button>' +
     '<input type="file" id="importInput" accept=".json,application/json" hidden></div>' +
+    (legacyAvailable ? '<div class="settings-section"><h3>이전 보드 기록</h3><p>새 문제 구성으로 바뀌면서 이전 문제와 도전 기록은 현재 보드에서 분리되었습니다. 변경 전 기록을 백업 파일로 보관할 수 있습니다.</p>' +
+      '<button class="modal-secondary" type="button" data-setting-action="export-legacy">이전 보드 백업 저장</button></div>' : '') +
     '<div class="settings-section"><h3>새 게임 시작</h3><p>모든 팀의 점수와 도전 기록을 지우고, 해결한 사건을 다시 엽니다. 팀 이름과 문제 내용은 유지됩니다.</p>' +
     '<button class="modal-secondary danger-button" type="button" data-setting-action="reset">점수와 진행 기록 초기화</button></div>';
 }
@@ -537,14 +556,22 @@ function saveTeams() {
 }
 function saveQuestions() {
   captureCategoryDraft();
-  for (const category of categoryDraft) {
+  for (const [categoryIndex, category] of categoryDraft.entries()) {
     category.name = category.name.trim();
     if (!category.name) { showToast('모든 유형의 이름을 입력해 주세요.'); return; }
     for (const question of category.questions) {
       question.title = question.title.trim();
       question.prompt = question.prompt.trim();
       question.answer = question.answer.trim();
-      if (!question.title || !question.prompt || !question.answer) { showToast('모든 사건의 이름, 문제와 정답을 입력해 주세요.'); return; }
+      if (categoryIndex === 3 && question.points !== null && !isPointValue(question.points)) {
+        showToast('배점은 1부터 1,000,000 사이의 정수로 입력해 주세요.');
+        return;
+      }
+      const original = state.categories[categoryIndex].questions.find(item => item.id === question.id);
+      if (categoryIndex === 3 && original && original.attempts.length && original.points !== question.points) {
+        showToast('도전 기록이 있는 문제의 배점은 변경할 수 없습니다.');
+        return;
+      }
     }
   }
   for (const draftCategory of categoryDraft) {
@@ -555,6 +582,7 @@ function saveQuestions() {
       question.title = draftQuestion.title;
       question.prompt = draftQuestion.prompt;
       question.answer = draftQuestion.answer;
+      question.points = draftQuestion.points;
     }
   }
   categoryDraft = clone(state.categories);
@@ -563,28 +591,42 @@ function saveQuestions() {
   renderSettings();
   showToast('문제 설정을 저장했습니다.');
 }
-function exportBackup() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+function downloadBackup(contents, prefix) {
+  const blob = new Blob([contents], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const date = new Date();
   const stamp = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   link.href = url;
-  link.download = 'sherlock-backup-' + stamp + '.json';
+  link.download = prefix + stamp + '.json';
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('백업 파일을 저장했습니다.');
 }
+function exportBackup() {
+  downloadBackup(JSON.stringify(state, null, 2), 'sherlock-backup-');
+}
+function exportLegacyBackup() {
+  try {
+    const raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (!raw) { showToast('이전 보드 기록이 없습니다.'); return; }
+    downloadBackup(raw, 'sherlock-previous-backup-');
+  } catch (error) { showToast('이전 보드 기록을 읽지 못했습니다.'); }
+}
 async function importBackup(file) {
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { showToast('백업 파일이 너무 큽니다.'); return; }
   try {
     const imported = JSON.parse(await file.text());
-    if (!isValidState(imported)) { showToast('올바른 사건 기록부 백업 파일이 아닙니다.'); return; }
-    if (!window.confirm('현재 게임 기록을 백업 파일의 내용으로 바꾸시겠습니까?')) return;
-    state = imported;
+    const legacy = imported && imported.version === 1 ? migrateLegacyState(imported) : null;
+    if (!legacy && !isValidState(imported)) { showToast('올바른 사건 기록부 백업 파일이 아닙니다.'); return; }
+    const message = legacy
+      ? '이전 형식의 백업입니다. 팀과 점수를 가져오고 문제는 새 빈 보드로 시작합니다. 현재 기록을 바꿀까요?'
+      : '현재 게임 기록을 백업 파일의 내용으로 바꾸시겠습니까?';
+    if (!window.confirm(message)) return;
+    state = legacy || imported;
     teamDraft = clone(state.teams);
     categoryDraft = clone(state.categories);
     saveState();
@@ -685,6 +727,7 @@ byId('settingsContent').addEventListener('click', event => {
   if (action === 'save-teams') saveTeams();
   if (action === 'save-questions') saveQuestions();
   if (action === 'export') exportBackup();
+  if (action === 'export-legacy') exportLegacyBackup();
   if (action === 'import') byId('importInput').click();
   if (action === 'reset') resetGame();
 });

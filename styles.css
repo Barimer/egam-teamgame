@@ -189,6 +189,7 @@ h1 em { color: var(--gold); font-style: normal; }
 .question-paper { padding: 23px; margin: 20px 0 13px; border: 1px solid #6c6a4d; background: #e9e1ce; color: #25312a; box-shadow: inset 0 0 0 4px #fff3; }
 .question-paper-label { margin: 0 0 13px; color: #786949; font-family: 'DM Sans', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
 .question-text { font-size: 17px; line-height: 1.8; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-placeholder { color: #687265; font-weight: 500; }
 .answer-toggle { width: 100%; min-height: 43px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; color: #e0d4ae; background: #28372d; border: 1px solid #4a5948; font-size: 13px; text-align: left; }
 .answer-toggle svg { width: 16px; height: 16px; }
 .answer-box { margin: 0; padding: 15px 13px; color: #e8dec2; background: #26332b; border: 1px solid #4a5948; border-top: 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
