@@ -151,20 +151,24 @@ function questionTitle(category, question) {
 
 function renderBoard() {
   const board = byId('boardGrid');
-  board.innerHTML = state.categories.map(category => {
-    const tiles = category.questions.map(question => {
+  board.innerHTML = state.categories.map((category, categoryIndex) => {
+    const tiles = category.questions.map((question, questionIndex) => {
       const exhausted = !question.solved && state.teams.every(team => hasAttempted(question, team.id));
       const points = pointLabel(question);
+      const caseNumber = categoryIndex === 3 ? questionIndex + 1 : null;
+      const statusPrefix = caseNumber === null ? '' : caseNumber + ' · ';
+      const pointsContent = caseNumber === null ? points :
+        '<span class="case-number">' + caseNumber + '</span><span>' + points + '</span>';
       const label = escapeHtml(category.name + ' ' + questionTitle(category, question) + ' ' +
         (question.points === null ? '배점 미정 ' : points + '점 ') + (question.solved ? '해결 완료' : exhausted ? '모든 팀 도전 완료, 문제 보기' : '문제 열기'));
       const inside = question.solved
-        ? '<svg><use href="#i-check"></use></svg><span class="points">해결 완료</span><span class="pts">' + points + ' POINTS</span>'
-        : exhausted ? '<span class="tile-content"><span class="points">도전 종료</span><span class="pts">' + points + ' POINTS</span></span>'
-        : '<span class="tile-content"><span class="points">' + points + '</span><span class="pts">POINTS</span></span>';
+        ? '<svg><use href="#i-check"></use></svg><span class="points">' + statusPrefix + '해결 완료</span><span class="pts">' + points + ' POINTS</span>'
+        : exhausted ? '<span class="tile-content"><span class="points">' + statusPrefix + '도전 종료</span><span class="pts">' + points + ' POINTS</span></span>'
+        : '<span class="tile-content"><span class="points">' + pointsContent + '</span><span class="pts">POINTS</span></span>';
       return '<div class="tile-wrap" data-magnetic><button type="button" class="case-tile' + (question.solved ? ' solved' : exhausted ? ' exhausted' : '') +
         '" data-question="' + escapeHtml(question.id) + '" aria-label="' + label + '"' + (question.solved ? ' disabled' : '') + '>' + inside + '</button></div>';
     }).join('');
-    return '<div class="category"><div class="category-heading"><svg><use href="#i-' + escapeHtml(category.icon) +
+    return '<div class="category" data-category="' + (categoryIndex + 1) + '"><div class="category-heading"><svg><use href="#i-' + escapeHtml(category.icon) +
       '"></use></svg><strong>' + escapeHtml(category.name) + '</strong><small>' + escapeHtml(category.english) + '</small></div>' + tiles + '</div>';
   }).join('');
   const remaining = state.categories.reduce((sum, category) => sum + category.questions.filter(question =>
@@ -285,6 +289,7 @@ function renderQuestion() {
   if (!found) { questionDialog.close(); return; }
   const category = found.category;
   const question = found.question;
+  questionDialog.dataset.category = String(state.categories.findIndex(item => item.id === category.id) + 1);
   const points = pointLabel(question);
   const ready = hasReadyQuestion(question);
   const missingHint = !question.prompt.trim() && question.points === null
