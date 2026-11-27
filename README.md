@@ -33,6 +33,7 @@ HTML, CSS, JavaScript로 만든 레크리에이션 진행용 퀴즈 보드입니
 - app.js — 게임 진행, 편집, 저장, 백업
 - magnetic.js — 문제 칸의 자석 효과
 - assets/sherlock-engraving.png — 셜록 홈즈 테마 삽화
+- assets/sherlock-fallback.svg — 삽화 파일을 불러올 수 없을 때 표시하는 대체 그림
 
 문제 칸의 움직임은 [DesignBookmark Magnetic Button](https://designbookmark.com/motion-src/magnetic-button/)을 참고했습니다. 원본 버튼에 사용된 본체·글자·크기의 스프링 값은 유지하고, 촘촘한 퀴즈 보드에서 다른 버튼을 가리지 않도록 이동 거리만 제한했습니다. 시스템의 움직임 줄이기 설정이 켜져 있거나 터치 중심 기기에서는 자석 효과를 사용하지 않습니다.
 
