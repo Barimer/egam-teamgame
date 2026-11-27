@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a19">
+  <meta name="description" content="사건을 해결하고 점수를 모으는 탐정단 퀴즈 보드">
+  <title>셜록의 사건 기록부 | 탐정단 퀴즈</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="magnetic.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <svg class="svg-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-search" viewBox="0 0 32 32"><circle cx="13" cy="13" r="8.5"/><path d="m19.5 19.5 7 7"/></symbol>
+    <symbol id="i-fingerprint" viewBox="0 0 32 32"><path d="M8 12a8.5 8.5 0 0 1 16 3v2M5 17v-2a11 11 0 0 1 21-4M11 27c2-3 2.5-6.5 2.5-11a2.5 2.5 0 0 1 5 0c0 5-.6 8.5-2.2 12M8 23c1-2.5 1.5-5 1.5-8a6.5 6.5 0 1 1 13 0c0 4.5-.3 8-1.2 11M26 21c0 2-.2 3.5-.5 5"/></symbol>
+    <symbol id="i-key" viewBox="0 0 32 32"><circle cx="11" cy="12" r="6.5"/><path d="m15.8 16.8 10.5 10.5m-3.1-3.1 2.5-2.5m-5.3-.3 2.5-2.5"/><circle cx="9.5" cy="10.5" r="1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 32 32"><path d="M3 16s4.5-7.5 13-7.5S29 16 29 16s-4.5 7.5-13 7.5S3 16 3 16Z"/><circle cx="16" cy="16" r="3.5"/></symbol>
+    <symbol id="i-star" viewBox="0 0 32 32"><path d="m16 3 3.4 8 8.6.7-6.5 5.7 2 8.4-7.5-4.4-7.5 4.4 2-8.4L4 11.7l8.6-.7L16 3Z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16M8 4v6m8 4v6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2.3 5.7M4 5v5h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm12-1c1.5 1 2 2.4 2 4s-.5 3-2 4m2-11c2.5 1.8 3.5 4.1 3.5 7s-1 5.2-3.5 7"/></symbol>
+    <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm12 1 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-detective" viewBox="0 0 32 32"><path d="M4 14c1-2 3-3 5-3 1-5 3-7 7-7s6 2 7 7c2 0 4 1 5 3-3 2-7 3-12 3S7 16 4 14Zm5-3c2 2 4 3 7 3s5-1 7-3M10 17c.2 4 2.3 7 6 7s4.8-3 5-7M5 28c2-3 6-4 8-4l3 3 3-3c2 0 6 1 8 4"/></symbol>
+    <symbol id="i-pipe" viewBox="0 0 32 32"><path d="M3 23h13c3 0 5-2 5-5v-1h7v2c0 6-4 9-10 9H3v-5Zm20-9c-1.2-1-.8-2.4.3-3.4s1.4-2.4.3-3.5m3.3 6c-1-1-.7-2 .2-3s1.2-2.1.4-3.1"/></symbol>
+    <symbol id="i-notebook" viewBox="0 0 32 32"><path d="M7 5h16a3 3 0 0 1 3 3v19H10a3 3 0 0 1-3-3V5Zm3 0v22M14 10h8m-8 5h8m-8 5h5M4 9h5M4 15h5M4 21h5"/></symbol>
+  </svg>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <a class="brand" href="#top" aria-label="셜록의 사건 기록부 홈">
+        <span class="brand-mark"><svg><use href="#i-detective"></use></svg></span>
+        <span><strong>셜록의 사건 기록부</strong><small>THE DEDUCTION CLUB</small></span>
+      </a>
+      <div class="header-actions">
+        <span class="header-note"><span class="live-dot"></span> 수사 진행 중</span>
+        <button class="button button-ghost sound-button" id="soundButton" type="button" aria-pressed="true" aria-label="효과음 끄기"><svg><use href="#i-volume"></use></svg><span>효과음 켜짐</span></button>
+        <button class="button button-ghost" id="undoButton" type="button"><svg><use href="#i-undo"></use></svg><span>되돌리기</span></button>
+        <button class="button button-outline" id="settingsButton" type="button"><svg><use href="#i-settings"></use></svg><span>게임 설정</span></button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="intro" aria-labelledby="pageTitle">
+        <div class="intro-art" aria-hidden="true"><img src="assets/sherlock-engraving.png" alt=""></div>
+        <div class="intro-copy">
+          <p class="eyebrow"><span class="short-line"></span> A GAME OF MYSTERY &amp; DEDUCTION <span class="intro-number">NO. 221B</span></p>
+          <h1 id="pageTitle">사건을 해결할 <em>시간.</em></h1>
+          <p class="intro-description">단서를 선택하고, 숨겨진 정답을 찾아보세요.</p>
+        </div>
+        <div class="turn-card">
+          <span class="turn-icon"><svg><use href="#i-pipe"></use></svg></span>
+          <div class="turn-copy"><span class="turn-label">NOW INVESTIGATING <span class="turn-korean">· 현재 차례</span></span><strong id="currentTeamLabel">1팀</strong></div>
+          <label class="turn-select-wrap"><span class="sr-only">현재 차례 변경</span><select id="currentTeamSelect" aria-label="현재 차례 변경"></select><span>차례 변경</span><svg><use href="#i-chevron"></use></svg></label>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="board-section" aria-labelledby="boardTitle">
+          <div class="section-heading">
+            <div><p class="section-kicker">THE CASE BOARD</p><h2 id="boardTitle">사건 보드 <span>원하는 점수를 선택하세요</span></h2></div>
+            <div class="remaining"><span class="remaining-dot"></span><strong id="remainingCount">16</strong> / 16 <span>도전 가능한 사건</span></div>
+          </div>
+          <div class="board-frame">
+            <div class="board-grid" id="boardGrid"></div>
+            <div class="board-footer"><span><span class="diamond">◆</span> 한 번 해결된 사건은 다시 선택할 수 없어요</span><span class="footer-english">EVERY CLUE HAS A STORY</span></div>
+          </div>
+        </section>
+
+        <aside class="leaderboard" aria-labelledby="rankingTitle">
+          <div class="ranking-heading"><div><p class="section-kicker">LIVE RANKING</p><h2 id="rankingTitle">탐정단 순위</h2></div><span class="ranking-icon"><svg><use href="#i-star"></use></svg></span></div>
+          <div class="ranking-sub"><span>점수 순으로 실시간 정렬됩니다</span><span id="teamCount">8 TEAMS</span></div>
+          <div class="rank-list" id="rankList"></div>
+          <div class="ranking-footer"><span class="ranking-footer-mark">✦</span><span>최고의 탐정단은 누구일까요?</span></div>
+        </aside>
+      </div>
+
+      <section class="bottom-strip" aria-label="게임 진행 안내">
+        <div class="guide-title"><span class="guide-icon"><svg><use href="#i-notebook"></use></svg></span><div><strong>수사 진행 방법</strong><small>HOW TO PLAY</small></div></div>
+        <p><b>01</b> 사건 선택 <span>·</span> <b>02</b> 정답 또는 오답 기록 <span>·</span> <b>03</b> 다음 팀 도전</p>
+        <button type="button" class="text-button" id="historyButton">최근 기록 보기 <span>+</span></button>
+      </section>
+      <p class="storage-note">기본 문제는 예시입니다. 게임 설정에서 변경해 주세요. · 게임 기록은 이 브라우저에 자동 저장되며 다른 기기와는 공유되지 않아요.</p>
+    </main>
+    <footer class="site-footer"><span>THE DEDUCTION CLUB <i>✦</i> EST. 221B</span><span>THE GAME IS AFOOT.</span></footer>
+  </div>
+
+  <dialog class="modal question-modal" id="questionDialog" aria-labelledby="questionModalTitle"><div id="questionContent"></div></dialog>
+  <dialog class="modal settings-modal" id="settingsDialog" aria-labelledby="settingsTitle">
+    <div class="modal-topline"><div><p class="section-kicker">THE CONTROL ROOM</p><h2 id="settingsTitle">게임 설정</h2><p class="modal-subtitle">팀과 사건을 현장에 맞게 준비하세요.</p></div><button class="icon-button" data-close="settingsDialog" aria-label="설정 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>
+    <div class="settings-tabs" role="tablist" aria-label="설정 메뉴"><button type="button" role="tab" id="teamTab" aria-selected="true" data-tab="teams">팀 관리</button><button type="button" role="tab" id="questionTab" aria-selected="false" data-tab="questions">문제 관리</button><button type="button" role="tab" id="dataTab" aria-selected="false" data-tab="data">기록 관리</button></div>
+    <div id="settingsContent" class="settings-content"></div>
+  </dialog>
+  <dialog class="modal history-modal" id="historyDialog" aria-labelledby="historyTitle"><div class="modal-topline"><div><p class="section-kicker">INVESTIGATION LOG</p><h2 id="historyTitle">최근 수사 기록</h2><p class="modal-subtitle">가장 최근 점수 기록부터 보여줍니다.</p></div><button class="icon-button" data-close="historyDialog" aria-label="기록 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div><div id="historyContent"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
