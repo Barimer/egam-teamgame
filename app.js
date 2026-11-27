@@ -114,6 +114,7 @@ let categoryDraft = [];
 let toastTimer = 0;
 let lastScoredAt = 0;
 let audioContext = null;
+let rankingBeforeDialog = null;
 const byId = elementId => document.getElementById(elementId);
 const questionDialog = byId('questionDialog');
 const settingsDialog = byId('settingsDialog');
@@ -174,14 +175,91 @@ function renderBoard() {
   installMagneticTiles(board);
 }
 
+function captureRanking() {
+  const list = byId('rankList');
+  const listRect = list.getBoundingClientRect();
+  const snapshot = new Map();
+  list.querySelectorAll('.rank-row').forEach(row => {
+    const rect = row.getBoundingClientRect();
+    snapshot.set(row.dataset.teamId, {
+      x: rect.left - listRect.left,
+      y: rect.top - listRect.top,
+      score: Number(row.dataset.score)
+    });
+  });
+  return snapshot;
+}
+
+function rankingChanged(before) {
+  if (!before || !before.size) return false;
+  const current = captureRanking();
+  if (before.size !== current.size) return true;
+  for (const [teamId, next] of current) {
+    const previous = before.get(teamId);
+    if (!previous || previous.score !== next.score ||
+        Math.abs(previous.x - next.x) > 1 || Math.abs(previous.y - next.y) > 1) return true;
+  }
+  return false;
+}
+
+function animateRanking(before) {
+  if (!before || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const list = byId('rankList');
+  const listRect = list.getBoundingClientRect();
+  list.querySelectorAll('.rank-row').forEach(row => {
+    const previous = before.get(row.dataset.teamId);
+    if (!previous) return;
+    const rect = row.getBoundingClientRect();
+    const dx = previous.x - (rect.left - listRect.left);
+    const dy = previous.y - (rect.top - listRect.top);
+    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+      row.animate([
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px)', zIndex: 3 },
+        { transform: 'translate(0, 0)', zIndex: 3 }
+      ], { duration: 1150, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+    }
+    const difference = Number(row.dataset.score) - previous.score;
+    if (difference !== 0) {
+      const effectClass = difference > 0 ? 'score-increased' : 'score-decreased';
+      row.classList.add(effectClass);
+      setTimeout(() => row.classList.remove(effectClass), 1600);
+    }
+  });
+}
+
+function rememberRanking() {
+  rankingBeforeDialog = captureRanking();
+}
+
+function revealRankingChanges() {
+  const before = rankingBeforeDialog;
+  rankingBeforeDialog = null;
+  if (!rankingChanged(before)) return;
+  const list = byId('rankList');
+  const rect = list.getBoundingClientRect();
+  const outsideView = rect.top > window.innerHeight - 100 || rect.bottom < 100;
+  if (outsideView) {
+    list.scrollIntoView({ behavior: 'auto', block: 'start' });
+  }
+  requestAnimationFrame(() => animateRanking(before));
+}
+
 function renderRanking() {
+  const before = !questionDialog.open && !settingsDialog.open ? captureRanking() : null;
   const indexed = state.teams.map((team, index) => ({ team, index }));
   indexed.sort((a, b) => b.team.score - a.team.score || a.index - b.index);
+  const topScore = indexed[0].team.score;
+  const leaders = indexed.filter(item => item.team.score === topScore).length;
+  const showLeader = indexed.length === 1 || leaders < indexed.length || state.events.length > 0 || topScore !== 0;
   byId('rankList').innerHTML = indexed.map((item, index) => {
     const rank = index > 0 && indexed[index - 1].team.score === item.team.score ? indexed.findIndex(other => other.team.score === item.team.score) + 1 : index + 1;
     const current = item.team.id === state.currentTeamId;
-    return '<div class="rank-row' + (current ? ' active' : '') + '"><span class="rank-number">' + rank + '</span><span class="rank-name">' +
-      escapeHtml(item.team.name) + (current ? '<span class="rank-current">차례</span>' : '') + '</span><span class="rank-score">' +
+    const leader = showLeader && item.team.score === topScore;
+    return '<div class="rank-row' + (current ? ' active' : '') + (leader ? ' leader' : '') + '" data-team-id="' +
+      escapeHtml(item.team.id) + '" data-score="' + item.team.score + '"><span class="rank-number">' + rank +
+      '</span><span class="rank-name"><span class="rank-team-name">' + escapeHtml(item.team.name) + '</span>' +
+      (leader ? '<span class="rank-leader-badge"><span aria-hidden="true">✦</span> ' + (leaders > 1 ? '공동 선두' : '선두') + '</span>' : '') +
+      (current ? '<span class="rank-current">차례</span>' : '') + '</span><span class="rank-score">' +
       scoreText(item.team.score) + '<small>PTS</small></span></div>';
   }).join('');
   byId('teamCount').textContent = state.teams.length + ' TEAMS';
@@ -195,6 +273,7 @@ function renderRanking() {
   soundButton.setAttribute('aria-pressed', String(soundOn));
   soundButton.setAttribute('aria-label', soundOn ? '효과음 끄기' : '효과음 켜기');
   soundButton.innerHTML = '<svg><use href="#i-volume' + (soundOn ? '' : '-off') + '"></use></svg><span>효과음 ' + (soundOn ? '켜짐' : '꺼짐') + '</span>';
+  if (rankingChanged(before)) animateRanking(before);
 }
 function render() {
   renderBoard();
@@ -423,6 +502,7 @@ function renderSettings() {
     settingsTab === 'questions' ? renderQuestionsEditor() : renderDataEditor();
 }
 function openSettings() {
+  rememberRanking();
   teamDraft = clone(state.teams);
   categoryDraft = clone(state.categories);
   settingsTab = 'teams';
@@ -530,6 +610,7 @@ function resetGame() {
 byId('boardGrid').addEventListener('click', event => {
   const button = event.target.closest('[data-question]');
   if (!button || button.disabled) return;
+  rememberRanking();
   selectedQuestionId = button.dataset.question;
   const found = findQuestion(selectedQuestionId);
   const next = found ? nextEligibleTeam(found.question, state.currentTeamId, true) : null;
@@ -563,6 +644,8 @@ byId('questionContent').addEventListener('click', event => {
   if (scoreButton) scoreQuestion(scoreButton.dataset.score === 'correct');
 });
 byId('settingsButton').addEventListener('click', openSettings);
+questionDialog.addEventListener('close', revealRankingChanges);
+settingsDialog.addEventListener('close', revealRankingChanges);
 byId('soundButton').addEventListener('click', () => {
   state.soundEnabled = state.soundEnabled === false;
   saveState();
