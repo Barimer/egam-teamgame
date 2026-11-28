@@ -48,6 +48,7 @@ function id() {
 }
 function isText(value, max, required) { return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0); }
 function isPointValue(value) { return Number.isSafeInteger(value) && value > 0 && value <= 1000000; }
+function isHalfPointValue(value) { return typeof value === 'number' && Number.isSafeInteger(value * 2); }
 function questionAudio(question) {
   if (question.audio && question.audio.kind === 'local') {
     const record = audioRecords.get(question.id);
@@ -77,7 +78,7 @@ function isValidTeams(data) {
   if (!data || !Array.isArray(data.teams) || data.teams.length < 1 || data.teams.length > 20) return false;
   const ids = new Set();
   return data.teams.every(team => team && isText(team.id, 100, true) && !ids.has(team.id) && ids.add(team.id) &&
-    isText(team.name, 24, true) && Number.isSafeInteger(team.score) && Math.abs(team.score) <= 10000000) &&
+    isText(team.name, 24, true) && isHalfPointValue(team.score) && Math.abs(team.score) <= 10000000) &&
     ids.has(data.currentTeamId);
 }
 
@@ -110,12 +111,12 @@ function isValidState(data) {
       questionIds.add(question.id);
       if (question.solvedBy !== null && (!question.solvedBy || !isText(question.solvedBy.id, 100, true) || !isText(question.solvedBy.name, 24, true))) return false;
       return question.attempts.every(attempt => attempt && isText(attempt.eventId, 100, true) && isText(attempt.teamId, 100, true) &&
-        isText(attempt.teamName, 24, true) && typeof attempt.correct === 'boolean' && Number.isSafeInteger(attempt.delta));
+        isText(attempt.teamName, 24, true) && typeof attempt.correct === 'boolean' && isHalfPointValue(attempt.delta));
     }))) return false;
   return data.events.every(event => event && isText(event.id, 100, true) && isText(event.teamId, 100, true) &&
     isText(event.teamName, 24, true) && isText(event.questionId, 100, true) && isText(event.title, 80, true) &&
     isText(event.categoryName, 30, true) && isText(event.prevTeamId, 100, true) && typeof event.correct === 'boolean' &&
-    Number.isSafeInteger(event.delta) && Number.isFinite(event.time));
+    isHalfPointValue(event.delta) && Number.isFinite(event.time));
 }
 
 function loadState() {
@@ -426,6 +427,7 @@ function renderQuestion() {
   const question = found.question;
   questionDialog.dataset.category = String(state.categories.findIndex(item => item.id === category.id) + 1);
   const points = pointLabel(question);
+  const penalty = question.points === null ? '??' : scoreText(question.points / 2);
   const audioInfo = configureClueAudio(question);
   const imageInfo = questionImage(question);
   questionDialog.dataset.hasAudio = String(Boolean(audioInfo));
@@ -455,9 +457,9 @@ function renderQuestion() {
       }).join('') + '</div>' +
       (eligible
         ? '<div class="score-actions"><button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
-          '>오답 <span>−' + points + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
+          '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
           (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points +
-          '점</span></button></div><p class="score-hint">' + (missingHint || '오답이면 도전하지 않은 다음 팀에 기회가 넘어갑니다. 이미 도전한 팀은 이 문제에 다시 도전할 수 없어요.') + '</p>'
+          '점</span></button></div><p class="score-hint">' + (missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
   byId('questionContent').innerHTML =
@@ -487,7 +489,7 @@ function scoreQuestion(correct) {
   const question = found.question;
   if (!hasReadyQuestion(question) || (!question.prompt.trim() && !questionImage(question) && clueAudio.error)) { showToast('먼저 문제 또는 음원과 배점을 확인해 주세요.'); return; }
   if (hasAttempted(question, team.id)) { showToast('이미 이 문제에 도전한 팀입니다.'); return; }
-  const delta = correct ? question.points : -question.points;
+  const delta = correct ? question.points : -(question.points / 2);
   if (Math.abs(team.score + delta) > 10000000) { showToast('점수의 허용 범위를 초과했습니다.'); return; }
   lastScoredAt = Date.now();
   const event = { id: id(), teamId: team.id, teamName: team.name, questionId: question.id, title: questionTitle(found.category, question),
@@ -502,8 +504,8 @@ function scoreQuestion(correct) {
   saveState();
   render();
   playScoreSound(correct);
-  showScoreEffect(correct, team.name, question.points);
-  showToast(team.name + (correct ? ' 정답! ' : ' 오답. ') + (correct ? '+' : '−') + question.points + '점');
+  showScoreEffect(correct, team.name, Math.abs(delta));
+  showToast(team.name + (correct ? ' 정답! ' : ' 오답. ') + (correct ? '+' : '−') + scoreText(Math.abs(delta)) + '점');
 }
 
 function playScoreSound(correct) {
@@ -552,7 +554,7 @@ function showScoreEffect(correct, teamName, points) {
   effect.innerHTML = '<div class="effect-flash"></div>' + (correct ? '<div class="effect-rays"></div>' : '') + sparks +
     '<div class="effect-stamp"><span class="effect-caption">' + (correct ? 'CASE CLOSED' : 'CASE CONTINUES') +
     '</span><strong>' + (correct ? '사건 해결!' : '아쉬운 오답') + '</strong><span class="effect-score">' +
-    escapeHtml(teamName) + ' &nbsp; ' + (correct ? '+' : '−') + points + '점</span></div>';
+    escapeHtml(teamName) + ' &nbsp; ' + (correct ? '+' : '−') + scoreText(points) + '점</span></div>';
   questionDialog.appendChild(effect);
   setTimeout(() => effect.remove(), correct ? 2700 : 1150);
 }
@@ -586,7 +588,7 @@ function renderHistory() {
     return '<li class="history-item"><div><strong>' + escapeHtml(event.teamName) + ' · ' + (event.correct ? '정답' : '오답') +
       '</strong><small>' + escapeHtml(event.categoryName) + ' / ' + escapeHtml(event.title) + ' · ' + escapeHtml(date) +
       '</small></div><span class="history-delta' + (event.delta < 0 ? ' negative' : '') + '">' +
-      (event.delta > 0 ? '+' : '−') + Math.abs(event.delta) + '</span></li>';
+      (event.delta > 0 ? '+' : '−') + scoreText(Math.abs(event.delta)) + '</span></li>';
   }).join('') + '</ol>';
 }
 
@@ -627,7 +629,7 @@ function renderTeamsEditor() {
     '<div class="team-editor-head"><span>팀 이름</span><span>현재 점수</span><span></span></div>' +
     teamDraft.map((team, index) => '<div class="team-editor-row" data-id="' + escapeHtml(team.id) +
       '"><input class="field team-name-input" aria-label="' + (index + 1) + '번째 팀 이름" maxlength="24" value="' + escapeHtml(team.name) +
-      '"><input class="field team-score-input" aria-label="' + (index + 1) + '번째 팀 점수" inputmode="numeric" type="number" min="-10000000" max="10000000" step="1" value="' +
+      '"><input class="field team-score-input" aria-label="' + (index + 1) + '번째 팀 점수" inputmode="decimal" type="number" min="-10000000" max="10000000" step="0.5" value="' +
       escapeHtml(team.score) + '"><button type="button" class="remove-team" data-remove-team="' + index + '" aria-label="' +
       escapeHtml(team.name || (index + 1) + '번째 팀') + ' 삭제">×</button></div>').join('') +
     '<div class="settings-actions"><button class="modal-secondary push-left" type="button" data-setting-action="add-team">+ 팀 추가</button>' +
@@ -772,7 +774,7 @@ function saveTeams() {
     const name = item.name.trim();
     const rawScore = String(item.score).trim();
     const score = Number(rawScore);
-    if (!name || name.length > 24 || !/^-?\d+$/.test(rawScore) || !Number.isSafeInteger(score) || Math.abs(score) > 10000000) {
+    if (!name || name.length > 24 || !rawScore || !isHalfPointValue(score) || Math.abs(score) > 10000000) {
       showToast('팀 이름과 점수를 확인해 주세요.');
       return;
     }
