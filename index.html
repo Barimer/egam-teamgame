@@ -8,6 +8,7 @@
   <title>셜록의 사건 기록부 | 탐정단 퀴즈</title>
   <link rel="stylesheet" href="styles.css">
   <script src="magnetic.js" defer></script>
+  <script src="audio-library.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -25,6 +26,8 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm12-1c1.5 1 2 2.4 2 4s-.5 3-2 4m2-11c2.5 1.8 3.5 4.1 3.5 7s-1 5.2-3.5 7"/></symbol>
     <symbol id="i-volume-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4Zm12 1 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5-10-6.5Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7.5 5.5h3v13h-3zm6 0h3v13h-3z" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-detective" viewBox="0 0 32 32"><path d="M4 14c1-2 3-3 5-3 1-5 3-7 7-7s6 2 7 7c2 0 4 1 5 3-3 2-7 3-12 3S7 16 4 14Zm5-3c2 2 4 3 7 3s5-1 7-3M10 17c.2 4 2.3 7 6 7s4.8-3 5-7M5 28c2-3 6-4 8-4l3 3 3-3c2 0 6 1 8 4"/></symbol>
     <symbol id="i-pipe" viewBox="0 0 32 32"><path d="M3 23h13c3 0 5-2 5-5v-1h7v2c0 6-4 9-10 9H3v-5Zm20-9c-1.2-1-.8-2.4.3-3.4s1.4-2.4.3-3.5m3.3 6c-1-1-.7-2 .2-3s1.2-2.1.4-3.1"/></symbol>
     <symbol id="i-notebook" viewBox="0 0 32 32"><path d="M7 5h16a3 3 0 0 1 3 3v19H10a3 3 0 0 1-3-3V5Zm3 0v22M14 10h8m-8 5h8m-8 5h5M4 9h5M4 15h5M4 21h5"/></symbol>
@@ -89,7 +92,7 @@
     <footer class="site-footer"><span>THE DEDUCTION CLUB <i>✦</i> EST. 221B</span><span>THE GAME IS AFOOT.</span></footer>
   </div>
 
-  <dialog class="modal question-modal" id="questionDialog" aria-labelledby="questionModalTitle"><div id="questionContent"></div></dialog>
+  <dialog class="modal question-modal" id="questionDialog" aria-labelledby="questionModalTitle"><div id="questionContent"></div><audio id="clueAudio" preload="metadata"></audio></dialog>
   <dialog class="modal settings-modal" id="settingsDialog" aria-labelledby="settingsTitle">
     <div class="modal-topline"><div><p class="section-kicker">THE CONTROL ROOM</p><h2 id="settingsTitle">게임 설정</h2><p class="modal-subtitle">팀과 사건을 현장에 맞게 준비하세요.</p></div><button class="icon-button" data-close="settingsDialog" aria-label="설정 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>
     <div class="settings-tabs" role="tablist" aria-label="설정 메뉴"><button type="button" role="tab" id="teamTab" aria-selected="true" data-tab="teams">팀 관리</button><button type="button" role="tab" id="questionTab" aria-selected="false" data-tab="questions">문제 관리</button><button type="button" role="tab" id="dataTab" aria-selected="false" data-tab="data">기록 관리</button></div>

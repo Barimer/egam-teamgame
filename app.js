@@ -2,7 +2,16 @@
 
 const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
 const STORAGE_KEY = 'sherlock-case-board-v2';
+const DEFAULT_AUDIO_ID = 'audio-1';
+const DEFAULT_AUDIO_PATH = 'assets/audio/clue-01.mp3';
+const DEFAULT_IMAGE_ID = 'visual-1';
+const DEFAULT_IMAGE_PATH = 'assets/images/clue-01.png';
+const BUNDLED_CLUE_VERSION = 1;
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 150 * 1024 * 1024;
 const POINTS = [20, 30, 50, 100];
+const audioRecords = new Map();
+let audioLibraryStatus = 'loading';
 const DEFAULT_CATEGORIES = [
   { id: 'audio', name: '청각 단서', english: 'SOUND EVIDENCE', icon: 'ear' },
   { id: 'visual', name: '시각 단서', english: 'VISUAL EVIDENCE', icon: 'eye' },
@@ -13,6 +22,7 @@ const DEFAULT_CATEGORIES = [
 function makeInitialState() {
   return {
     version: 2,
+    bundledClueVersion: BUNDLED_CLUE_VERSION,
     soundEnabled: true,
     teams: Array.from({ length: 8 }, (_, index) => ({ id: 'team-' + (index + 1), name: (index + 1) + '팀', score: 0 })),
     currentTeamId: 'team-1',
@@ -20,7 +30,9 @@ function makeInitialState() {
       id: category.id, name: category.name, english: category.english, icon: category.icon,
       questions: POINTS.map((points, index) => ({
         id: category.id + '-' + (index + 1), points: categoryIndex === 3 ? null : points,
-        title: '', prompt: '', answer: '', solved: false, solvedBy: null, attempts: []
+        title: '', prompt: '', answer: category.id === 'audio' && index === 0 ? '우주를 줄게' :
+          category.id === 'visual' && index === 0 ? '구교환' : '',
+        solved: false, solvedBy: null, attempts: []
       }))
     })),
     events: []
@@ -36,7 +48,30 @@ function id() {
 }
 function isText(value, max, required) { return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0); }
 function isPointValue(value) { return Number.isSafeInteger(value) && value > 0 && value <= 1000000; }
-function hasReadyQuestion(question) { return question.prompt.trim().length > 0 && isPointValue(question.points); }
+function questionAudio(question) {
+  if (question.audio && question.audio.kind === 'local') {
+    const record = audioRecords.get(question.id);
+    return record && record.revision === question.audio.revision && record.blob instanceof Blob
+      ? { kind: 'local', record } : null;
+  }
+  return question.id === DEFAULT_AUDIO_ID ? { kind: 'bundled', path: DEFAULT_AUDIO_PATH } : null;
+}
+function questionImage(question) {
+  return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '인물의 눈, 코와 입을 나누어 보여주는 퀴즈 사진' } : null;
+}
+function hasReadyQuestion(question) {
+  return isPointValue(question.points) && (question.prompt.trim().length > 0 || Boolean(questionAudio(question)) || Boolean(questionImage(question)));
+}
+function applyBundledClueUpdate(data) {
+  if (Number.isSafeInteger(data.bundledClueVersion) && data.bundledClueVersion >= BUNDLED_CLUE_VERSION) return false;
+  const questions = data.categories.flatMap(category => category.questions);
+  const audio = questions.find(question => question.id === DEFAULT_AUDIO_ID);
+  const visual = questions.find(question => question.id === DEFAULT_IMAGE_ID);
+  if (audio) audio.answer = '우주를 줄게';
+  if (visual) visual.answer = '구교환';
+  data.bundledClueVersion = BUNDLED_CLUE_VERSION;
+  return true;
+}
 
 function isValidTeams(data) {
   if (!data || !Array.isArray(data.teams) || data.teams.length < 1 || data.teams.length > 20) return false;
@@ -69,6 +104,9 @@ function isValidState(data) {
       if (!question || !isText(question.id, 100, true) || questionIds.has(question.id) || !validPoints ||
         !isText(question.title, 80, false) || !isText(question.prompt, 2000, false) || !isText(question.answer, 2000, false) ||
         typeof question.solved !== 'boolean' || !Array.isArray(question.attempts) || question.attempts.length > 5000) return false;
+      if (question.audio !== undefined && question.audio !== null &&
+          (!question.audio || question.audio.kind !== 'local' || !isText(question.audio.name, 255, true) ||
+           !isText(question.audio.revision, 100, true))) return false;
       questionIds.add(question.id);
       if (question.solvedBy !== null && (!question.solvedBy || !isText(question.solvedBy.id, 100, true) || !isText(question.solvedBy.name, 24, true))) return false;
       return question.attempts.every(attempt => attempt && isText(attempt.eventId, 100, true) && isText(attempt.teamId, 100, true) &&
@@ -85,7 +123,12 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (isValidState(parsed)) return parsed;
+      if (isValidState(parsed)) {
+        if (applyBundledClueUpdate(parsed)) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed)); } catch (error) { console.warn('문제 정보 저장 실패', error); }
+        }
+        return parsed;
+      }
     }
     const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacyRaw) {
@@ -112,6 +155,9 @@ const byId = elementId => document.getElementById(elementId);
 const questionDialog = byId('questionDialog');
 const settingsDialog = byId('settingsDialog');
 const historyDialog = byId('historyDialog');
+const clueAudio = byId('clueAudio');
+let activeAudioKey = null;
+let activeAudioUrl = null;
 
 function saveState() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
@@ -284,6 +330,95 @@ function render() {
   if (historyDialog.open) renderHistory();
 }
 
+function clearClueAudio() {
+  clueAudio.pause();
+  clueAudio.removeAttribute('src');
+  clueAudio.load();
+  if (activeAudioUrl) URL.revokeObjectURL(activeAudioUrl);
+  activeAudioUrl = null;
+  activeAudioKey = null;
+}
+
+function configureClueAudio(question) {
+  const info = questionAudio(question);
+  const key = !info ? null : info.kind === 'bundled' ? 'bundled:' + question.id :
+    'local:' + question.id + ':' + info.record.revision;
+  if (key === activeAudioKey) return info;
+  clearClueAudio();
+  if (!info) return null;
+  activeAudioKey = key;
+  if (info.kind === 'local') {
+    activeAudioUrl = URL.createObjectURL(info.record.blob);
+    clueAudio.src = activeAudioUrl;
+  } else {
+    clueAudio.src = info.path;
+  }
+  clueAudio.load();
+  return info;
+}
+
+function audioTime(value) {
+  if (!Number.isFinite(value) || value < 0) return '--:--';
+  const seconds = Math.floor(value);
+  return String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function audioPlayerMarkup() {
+  const heights = [11, 19, 13, 22, 15, 19, 10, 23, 14, 19, 11, 22, 15, 18, 10, 22, 13, 18, 11, 21];
+  return '<div class="audio-player" id="audioPlayer"><button type="button" class="audio-play" data-action="toggle-audio" aria-label="음원 재생">' +
+    '<svg><use href="#i-play"></use></svg></button><div class="audio-info"><div class="audio-topline"><strong>청각 단서 음원</strong>' +
+    '<span class="audio-status" role="status"><span class="audio-status-dot"></span><span class="audio-status-text">재생 준비</span></span></div>' +
+    '<div class="audio-wave" aria-hidden="true">' + heights.map((height, index) =>
+      '<i style="--bar-height:' + height + 'px;--bar-delay:-' + (index % 6 * 0.13).toFixed(2) + 's"></i>').join('') + '</div>' +
+    '<div class="audio-progress"><time class="audio-current">00:00</time><input class="audio-seek" type="range" min="0" max="1000" value="0" aria-label="음원 재생 위치">' +
+    '<time class="audio-duration">--:--</time></div><p class="audio-error" hidden></p></div></div>';
+}
+
+function syncCluePlayer() {
+  const player = byId('audioPlayer');
+  if (!player) return;
+  const button = player.querySelector('.audio-play');
+  const playing = !clueAudio.paused && !clueAudio.ended;
+  const failed = Boolean(clueAudio.error);
+  const status = failed ? '재생 오류' : playing ? '재생 중' : clueAudio.ended ? '재생 완료' :
+    clueAudio.currentTime > 0 ? '일시정지' : '재생 준비';
+  player.classList.toggle('is-playing', playing);
+  button.disabled = failed;
+  button.setAttribute('aria-label', playing ? '음원 일시정지' : clueAudio.ended ? '음원 처음부터 다시 재생' : clueAudio.currentTime > 0 ? '음원 이어 듣기' : '음원 재생');
+  button.innerHTML = '<svg><use href="#i-' + (playing ? 'pause' : 'play') + '"></use></svg>';
+  player.querySelector('.audio-status-text').textContent = status;
+  player.querySelector('.audio-current').textContent = audioTime(clueAudio.currentTime);
+  player.querySelector('.audio-duration').textContent = audioTime(clueAudio.duration);
+  const seek = player.querySelector('.audio-seek');
+  const hasDuration = Number.isFinite(clueAudio.duration) && clueAudio.duration > 0;
+  seek.disabled = !hasDuration || failed;
+  seek.value = hasDuration ? String(Math.round(clueAudio.currentTime / clueAudio.duration * 1000)) : '0';
+  const errorText = player.querySelector('.audio-error');
+  errorText.hidden = !failed;
+  errorText.textContent = failed ? '음원을 불러오지 못했습니다. 파일을 확인해 주세요.' : '';
+  const found = selectedQuestionId && findQuestion(selectedQuestionId);
+  if (failed && found && !found.question.prompt.trim() && !questionImage(found.question)) {
+    byId('questionContent').querySelectorAll('.score-action').forEach(item => { item.disabled = true; });
+    const hint = byId('questionContent').querySelector('.score-hint');
+    if (hint) hint.textContent = '음원을 확인한 뒤 점수를 기록해 주세요.';
+  }
+}
+
+async function toggleClueAudio() {
+  if (!activeAudioKey) return;
+  if (!clueAudio.paused && !clueAudio.ended) {
+    clueAudio.pause();
+    return;
+  }
+  try {
+    if (clueAudio.ended) clueAudio.currentTime = 0;
+    await clueAudio.play();
+  } catch (error) {
+    showToast('음원을 재생하지 못했습니다. 파일과 브라우저 설정을 확인해 주세요.');
+    syncCluePlayer();
+  }
+}
+
 function renderQuestion() {
   const found = findQuestion(selectedQuestionId);
   if (!found) { questionDialog.close(); return; }
@@ -291,10 +426,15 @@ function renderQuestion() {
   const question = found.question;
   questionDialog.dataset.category = String(state.categories.findIndex(item => item.id === category.id) + 1);
   const points = pointLabel(question);
+  const audioInfo = configureClueAudio(question);
+  const imageInfo = questionImage(question);
+  questionDialog.dataset.hasAudio = String(Boolean(audioInfo));
+  const audioMissing = question.audio && question.audio.kind === 'local' && !audioInfo;
+  const hasContent = Boolean(question.prompt.trim()) || Boolean(audioInfo) || Boolean(imageInfo);
   const ready = hasReadyQuestion(question);
-  const missingHint = !question.prompt.trim() && question.points === null
+  const missingHint = !hasContent && question.points === null
     ? '문제와 배점을 등록하면 점수를 기록할 수 있어요.'
-    : !question.prompt.trim() ? '문제를 등록하면 점수를 기록할 수 있어요.'
+    : !hasContent ? '문제 또는 음원을 등록하면 점수를 기록할 수 있어요.'
     : question.points === null ? '배점을 정하면 점수를 기록할 수 있어요.' : '';
   const eligible = state.teams.some(team => !hasAttempted(question, team.id));
   const currentEligible = eligible && !hasAttempted(question, state.currentTeamId);
@@ -325,11 +465,18 @@ function renderQuestion() {
     points + ' POINTS</span></div><button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
     '<h2 class="question-heading" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
     '<div class="question-paper"><p class="question-paper-label">THE QUESTION</p><div class="question-text">' +
-    (question.prompt.trim() ? escapeHtml(question.prompt) : '<span class="question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</span>') + '</div></div>' +
+    (question.prompt.trim() ? escapeHtml(question.prompt) : audioInfo
+      ? '<span class="question-placeholder">음원을 재생해 단서를 확인해 주세요.</span>'
+      : imageInfo ? '<span class="question-placeholder">이미지를 보고 정답을 맞혀 주세요.</span>'
+      : '<span class="question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</span>') + '</div></div>' +
+    (imageInfo ? '<figure class="visual-clue"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></figure>' : '') +
+    (audioInfo ? audioPlayerMarkup() : audioMissing ? '<p class="audio-error">' +
+      (audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾을 수 없습니다. 게임 설정에서 다시 등록해 주세요.') + '</p>' : '') +
     '<button type="button" class="answer-toggle" data-action="toggle-answer" aria-expanded="' + answerOpen + '"' + (!question.answer.trim() ? ' disabled' : '') + '><span>' +
     (!question.answer.trim() ? '정답 미등록' : answerOpen ? '정답 가리기' : '진행자 정답 확인') + '</span><svg><use href="#i-chevron"></use></svg></button>' +
     (answerOpen ? '<p class="answer-box">' + escapeHtml(question.answer) + '</p>' : '') +
     '<hr class="question-divider">' + scoring;
+  syncCluePlayer();
 }
 
 function scoreQuestion(correct) {
@@ -338,7 +485,7 @@ function scoreQuestion(correct) {
   const team = getTeam(state.currentTeamId);
   if (!found || found.question.solved || !team) return;
   const question = found.question;
-  if (!hasReadyQuestion(question)) { showToast('먼저 문제와 배점을 등록해 주세요.'); return; }
+  if (!hasReadyQuestion(question) || (!question.prompt.trim() && !questionImage(question) && clueAudio.error)) { showToast('먼저 문제 또는 음원과 배점을 확인해 주세요.'); return; }
   if (hasAttempted(question, team.id)) { showToast('이미 이 문제에 도전한 팀입니다.'); return; }
   const delta = correct ? question.points : -question.points;
   if (Math.abs(team.score + delta) > 10000000) { showToast('점수의 허용 범위를 초과했습니다.'); return; }
@@ -486,8 +633,26 @@ function renderTeamsEditor() {
     '<div class="settings-actions"><button class="modal-secondary push-left" type="button" data-setting-action="add-team">+ 팀 추가</button>' +
     '<button class="modal-primary" type="button" data-setting-action="save-teams">팀 설정 저장</button></div>';
 }
+function audioEditorStatus(question) {
+  if (question.audio && question.audio.kind === 'local') {
+    if (questionAudio(question)) return '등록됨 · ' + question.audio.name;
+    return audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾지 못했습니다. 다시 선택해 주세요.';
+  }
+  return question.id === DEFAULT_AUDIO_ID ? '기본 음원 등록됨' : '등록된 음원이 없습니다.';
+}
+function audioEditorMarkup(category, question, index) {
+  const custom = question.audio && question.audio.kind === 'local';
+  return '<div class="audio-upload-panel" data-audio-editor="' + escapeHtml(question.id) + '"><p class="editor-label">청각 문제 음원</p>' +
+    '<div class="audio-file-status">' + escapeHtml(audioEditorStatus(question)) + '</div><div class="audio-upload-actions">' +
+    '<label class="modal-secondary audio-file-picker"><input class="sr-only audio-file-input" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac" ' +
+    'data-audio-question="' + escapeHtml(question.id) + '" aria-label="' + escapeHtml(category.name) + ' 문제 ' + (index + 1) +
+    ' 음원 파일">음원 선택</label><button type="button" class="modal-secondary audio-remove" data-audio-remove="' +
+    escapeHtml(question.id) + '"' + (custom ? '' : ' hidden') + '>' +
+    (question.id === DEFAULT_AUDIO_ID ? '기본 음원 복원' : '음원 삭제') + '</button></div>' +
+    '<p class="audio-upload-note">음원은 25MB 이하로 선택해 주세요. 이 브라우저에 저장되며 게임 백업에도 포함됩니다.</p></div>';
+}
 function renderQuestionsEditor() {
-  return '<p class="setting-description">문제와 정답은 비어 있습니다. 준비된 문제부터 입력할 수 있어요. 앞의 세 유형은 20 · 30 · 50 · 100점이며, 네 번째 유형은 문제별 배점을 나중에 정할 수 있습니다.</p>' +
+  return '<p class="setting-description">준비된 문제부터 입력할 수 있어요. 청각 단서에는 음원 파일을 등록할 수 있습니다. 앞의 세 유형은 20 · 30 · 50 · 100점이며, 네 번째 유형은 문제별 배점을 나중에 정할 수 있습니다.</p>' +
     categoryDraft.map((category, categoryIndex) => '<details class="editor-category" data-id="' + escapeHtml(category.id) + '"><summary>' +
       escapeHtml(category.name) + '</summary><div class="category-fields"><label class="editor-label">유형 이름</label><input class="field category-name-input" maxlength="30" aria-label="' +
       escapeHtml(category.name) + ' 유형 이름" value="' + escapeHtml(category.name) + '">' +
@@ -502,10 +667,76 @@ function renderQuestionsEditor() {
         ' 문제 ' + (index + 1) + ' 사건 이름" placeholder="사건 이름" value="' + escapeHtml(question.title) +
         '"><label class="editor-label">문제 또는 미션</label><textarea class="textarea question-prompt-input" maxlength="2000" aria-label="' +
         escapeHtml(category.name) + ' 문제 ' + (index + 1) + ' 내용" placeholder="문제를 입력해 주세요">' + escapeHtml(question.prompt) +
-        '</textarea><label class="editor-label">진행자 정답 또는 성공 기준 (선택)</label><textarea class="textarea question-answer-input" maxlength="2000" aria-label="' +
+        '</textarea>' + (category.id === 'audio' ? audioEditorMarkup(category, question, index) : '') +
+        '<label class="editor-label">진행자 정답 또는 성공 기준 (선택)</label><textarea class="textarea question-answer-input" maxlength="2000" aria-label="' +
         escapeHtml(category.name) + ' 문제 ' + (index + 1) + ' 정답" placeholder="정답 또는 성공 기준">' + escapeHtml(question.answer) + '</textarea></div></details>').join('') +
     '</div></details>').join('') +
     '<div class="settings-actions"><button class="modal-primary" type="button" data-setting-action="save-questions">문제 설정 저장</button></div>';
+}
+
+function refreshAudioEditor(question) {
+  const editor = Array.from(byId('settingsContent').querySelectorAll('[data-audio-editor]'))
+    .find(element => element.dataset.audioEditor === question.id);
+  if (!editor) return;
+  editor.querySelector('.audio-file-status').textContent = audioEditorStatus(question);
+  editor.querySelector('.audio-remove').hidden = !(question.audio && question.audio.kind === 'local');
+}
+
+function syncAudioDraft(question) {
+  const draftCategory = categoryDraft.find(category => category.id === 'audio');
+  const draftQuestion = draftCategory && draftCategory.questions.find(item => item.id === question.id);
+  if (!draftQuestion) return;
+  if (question.audio) draftQuestion.audio = clone(question.audio);
+  else delete draftQuestion.audio;
+}
+
+async function saveQuestionAudio(questionId, file) {
+  if (!file) return;
+  const found = findQuestion(questionId);
+  if (!found || found.category.id !== 'audio') return;
+  if (!(file.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|aac|flac)$/i.test(file.name))) {
+    showToast('MP3 등 오디오 파일을 선택해 주세요.');
+    return;
+  }
+  if (file.size === 0 || file.size > MAX_AUDIO_BYTES) {
+    showToast('음원 파일은 25MB 이하로 선택해 주세요.');
+    return;
+  }
+  const name = (file.name || '음원 파일').slice(0, 255);
+  const record = { questionId, revision: id(), name, blob: file };
+  try {
+    await AudioLibrary.write([record]);
+    audioRecords.set(questionId, record);
+    found.question.audio = { kind: 'local', name, revision: record.revision };
+    syncAudioDraft(found.question);
+    saveState();
+    renderBoard();
+    if (questionDialog.open && selectedQuestionId === questionId) renderQuestion();
+    refreshAudioEditor(found.question);
+    showToast('음원을 이 브라우저에 저장했습니다.');
+  } catch (error) {
+    console.warn('음원 저장 실패', error);
+    showToast('음원을 저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.');
+  }
+}
+
+async function removeQuestionAudio(questionId) {
+  const found = findQuestion(questionId);
+  if (!found || !found.question.audio || found.question.audio.kind !== 'local') return;
+  try {
+    await AudioLibrary.write([], [questionId]);
+    audioRecords.delete(questionId);
+    delete found.question.audio;
+    syncAudioDraft(found.question);
+    saveState();
+    renderBoard();
+    if (questionDialog.open && selectedQuestionId === questionId) renderQuestion();
+    refreshAudioEditor(found.question);
+    showToast(questionId === DEFAULT_AUDIO_ID ? '기본 음원을 복원했습니다.' : '음원을 삭제했습니다.');
+  } catch (error) {
+    console.warn('음원 삭제 실패', error);
+    showToast('음원을 삭제하지 못했습니다.');
+  }
 }
 function renderDataEditor() {
   let legacyAvailable = false;
@@ -610,8 +841,35 @@ function downloadBackup(contents, prefix) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   showToast('백업 파일을 저장했습니다.');
 }
-function exportBackup() {
-  downloadBackup(JSON.stringify(state, null, 2), 'sherlock-backup-');
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result);
+      resolve(result.slice(result.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(reader.error || new Error('Audio file could not be read'));
+    reader.readAsDataURL(blob);
+  });
+}
+async function exportBackup() {
+  try {
+    const localQuestions = state.categories.flatMap(category => category.questions)
+      .filter(question => question.audio && question.audio.kind === 'local');
+    const audioFiles = [];
+    for (const question of localQuestions) {
+      const info = questionAudio(question);
+      if (!info || info.kind !== 'local') throw new Error('Audio file is missing');
+      audioFiles.push({ questionId: question.id, revision: question.audio.revision, name: question.audio.name,
+        type: info.record.blob.type || '', data: await blobToBase64(info.record.blob) });
+    }
+    const backup = clone(state);
+    if (audioFiles.length) backup.audioFiles = audioFiles;
+    downloadBackup(JSON.stringify(backup, null, 2), 'sherlock-backup-');
+  } catch (error) {
+    console.warn('음원 백업 실패', error);
+    showToast('저장된 음원을 확인한 뒤 백업해 주세요.');
+  }
 }
 function exportLegacyBackup() {
   try {
@@ -622,22 +880,46 @@ function exportLegacyBackup() {
 }
 async function importBackup(file) {
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { showToast('백업 파일이 너무 큽니다.'); return; }
+  if (file.size > MAX_BACKUP_BYTES) { showToast('백업 파일이 너무 큽니다.'); return; }
   try {
     const imported = JSON.parse(await file.text());
     const legacy = imported && imported.version === 1 ? migrateLegacyState(imported) : null;
     if (!legacy && !isValidState(imported)) { showToast('올바른 사건 기록부 백업 파일이 아닙니다.'); return; }
+    const records = [];
+    if (!legacy) {
+      const localQuestions = imported.categories.flatMap(category => category.questions)
+        .filter(question => question.audio && question.audio.kind === 'local');
+      const attachments = Array.isArray(imported.audioFiles) ? imported.audioFiles : [];
+      for (const question of localQuestions) {
+        const matching = attachments.filter(item => item && item.questionId === question.id && item.revision === question.audio.revision);
+        if (matching.length !== 1) throw new Error('Audio file is missing from backup');
+        const item = matching[0];
+        if (!isText(item.type, 128, false) || typeof item.data !== 'string' ||
+            item.data.length > Math.ceil(MAX_AUDIO_BYTES / 3) * 4 + 4 ||
+            !/^[A-Za-z0-9+/]*={0,2}$/.test(item.data)) throw new Error('Invalid audio data');
+        const binary = atob(item.data);
+        if (!binary.length || binary.length > MAX_AUDIO_BYTES) throw new Error('Invalid audio size');
+        const bytes = new Uint8Array(binary.length);
+        for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+        records.push({ questionId: question.id, revision: question.audio.revision,
+          name: question.audio.name, blob: new Blob([bytes], { type: item.type }) });
+      }
+    }
     const message = legacy
       ? '이전 형식의 백업입니다. 팀과 점수를 가져오고 문제는 새 빈 보드로 시작합니다. 현재 기록을 바꿀까요?'
       : '현재 게임 기록을 백업 파일의 내용으로 바꾸시겠습니까?';
     if (!window.confirm(message)) return;
+    if (records.length) await AudioLibrary.write(records);
+    audioRecords.clear();
+    records.forEach(record => audioRecords.set(record.questionId, record));
+    if (!legacy) { delete imported.audioFiles; applyBundledClueUpdate(imported); }
     state = legacy || imported;
     teamDraft = clone(state.teams);
     categoryDraft = clone(state.categories);
     saveState();
     render();
     showToast('백업을 불러왔습니다.');
-  } catch (error) { showToast('백업 파일을 읽지 못했습니다.'); }
+  } catch (error) { console.warn('백업 복원 실패', error); showToast('백업 파일 또는 포함된 음원을 읽지 못했습니다.'); }
 }
 function resetGame() {
   if (!window.confirm('모든 팀의 점수와 도전 기록을 초기화할까요? 팀 이름과 문제 내용은 유지됩니다.')) return;
@@ -682,6 +964,7 @@ byId('questionContent').addEventListener('click', event => {
   const scoreButton = event.target.closest('[data-score]');
   if (action && action.dataset.action === 'close-question') questionDialog.close();
   if (action && action.dataset.action === 'toggle-answer') { answerOpen = !answerOpen; renderQuestion(); }
+  if (action && action.dataset.action === 'toggle-audio') toggleClueAudio();
   if (teamButton && !teamButton.disabled && getTeam(teamButton.dataset.team)) {
     state.currentTeamId = teamButton.dataset.team;
     saveState();
@@ -690,8 +973,15 @@ byId('questionContent').addEventListener('click', event => {
   }
   if (scoreButton) scoreQuestion(scoreButton.dataset.score === 'correct');
 });
+byId('questionContent').addEventListener('input', event => {
+  if (!event.target.classList.contains('audio-seek') || !Number.isFinite(clueAudio.duration) || clueAudio.duration <= 0) return;
+  clueAudio.currentTime = Number(event.target.value) / 1000 * clueAudio.duration;
+  syncCluePlayer();
+});
+['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange', 'error'].forEach(eventName =>
+  clueAudio.addEventListener(eventName, syncCluePlayer));
 byId('settingsButton').addEventListener('click', openSettings);
-questionDialog.addEventListener('close', revealRankingChanges);
+questionDialog.addEventListener('close', () => { clearClueAudio(); revealRankingChanges(); });
 settingsDialog.addEventListener('close', revealRankingChanges);
 byId('soundButton').addEventListener('click', () => {
   state.soundEnabled = state.soundEnabled === false;
@@ -710,6 +1000,8 @@ document.querySelector('.settings-tabs').addEventListener('click', event => {
   renderSettings();
 });
 byId('settingsContent').addEventListener('click', event => {
+  const removeAudio = event.target.closest('[data-audio-remove]');
+  if (removeAudio) { removeQuestionAudio(removeAudio.dataset.audioRemove); return; }
   const removeButton = event.target.closest('[data-remove-team]');
   if (removeButton) {
     captureTeamDraft();
@@ -738,13 +1030,38 @@ byId('settingsContent').addEventListener('click', event => {
 });
 byId('settingsContent').addEventListener('change', event => {
   if (event.target.id === 'importInput') { importBackup(event.target.files[0]); event.target.value = ''; }
+  if (event.target.matches('.audio-file-input')) {
+    const file = event.target.files[0];
+    const questionId = event.target.dataset.audioQuestion;
+    event.target.value = '';
+    saveQuestionAudio(questionId, file);
+  }
 });
 window.addEventListener('storage', event => {
   if (event.key !== STORAGE_KEY || !event.newValue) return;
   try {
     const updated = JSON.parse(event.newValue);
-    if (isValidState(updated)) { state = updated; render(); }
+    if (isValidState(updated)) { state = updated; refreshAudioRecords(); render(); }
   } catch (error) { console.warn('다른 탭의 기록을 읽지 못했습니다.', error); }
 });
 
+async function refreshAudioRecords() {
+  audioLibraryStatus = 'loading';
+  try {
+    const records = await AudioLibrary.all();
+    audioRecords.clear();
+    records.forEach(record => {
+      if (record && isText(record.questionId, 100, true) && isText(record.revision, 100, true) && record.blob instanceof Blob) {
+        audioRecords.set(record.questionId, record);
+      }
+    });
+    audioLibraryStatus = 'ready';
+  } catch (error) {
+    audioLibraryStatus = 'unavailable';
+    console.warn('저장된 음원을 불러오지 못했습니다.', error);
+  }
+  render();
+}
+
 render();
+refreshAudioRecords();
