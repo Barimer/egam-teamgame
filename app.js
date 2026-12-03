@@ -468,21 +468,14 @@ function renderQuestion() {
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
   byId('questionContent').innerHTML =
-    '<div class="question-body"><div class="modal-topline"><div class="case-meta"><span>CASE FILE</span><span>' + escapeHtml(category.name) + '</span><span>' +
-    points + ' POINTS</span></div><button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
-    '<h2 class="question-heading" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
-    '<div class="question-paper"><p class="question-paper-label">THE QUESTION</p><div class="question-text">' +
-    (question.prompt.trim() ? escapeHtml(question.prompt) : audioInfo
-      ? '<span class="question-placeholder">음원을 재생해 단서를 확인해 주세요.</span>'
-      : imageInfo ? '<span class="question-placeholder">이미지를 보고 정답을 맞혀 주세요.</span>'
-      : '<span class="question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</span>') + '</div></div>' +
+    '<div class="question-body"><div class="question-toolbar"><h2 class="sr-only" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
+    '<button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
+    (question.prompt.trim() ? '<div class="question-paper"><div class="question-text">' + escapeHtml(question.prompt) + '</div></div>' :
+      !audioInfo && !imageInfo ? '<div class="question-paper"><div class="question-text question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</div></div>' : '') +
     (imageInfo ? '<figure class="visual-clue"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></figure>' : '') +
     (audioInfo ? audioPlayerMarkup() : audioMissing ? '<p class="audio-error">' +
       (audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾을 수 없습니다. 게임 설정에서 다시 등록해 주세요.') + '</p>' : '') +
-    '<button type="button" class="answer-toggle" data-action="toggle-answer" aria-expanded="' + answerOpen + '"' + (!question.answer.trim() ? ' disabled' : '') + '><span>' +
-    (!question.answer.trim() ? '정답 미등록' : answerOpen ? '정답 가리기' : '진행자 정답 확인') + '</span><svg><use href="#i-chevron"></use></svg></button>' +
-    (answerOpen ? '<p class="answer-box">' + escapeHtml(question.answer) + '</p>' : '') +
-    '<hr class="question-divider">' + scoring + '</div>' + scoringControls;
+    scoring + '</div>' + scoringControls;
   byId('questionContent').querySelector('.question-body').scrollTop = previousScrollTop;
   syncCluePlayer();
 }
