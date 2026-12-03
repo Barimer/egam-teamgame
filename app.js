@@ -445,16 +445,7 @@ function renderQuestion() {
   const attempts = question.attempts.length
     ? '<p class="attempt-list">도전 기록 · ' + question.attempts.map(attempt => escapeHtml(attempt.teamName) + ' ' + (attempt.correct ? '정답' : '오답')).join(' / ') + '</p>'
     : '';
-  const scoringControls = !question.solved && eligible
-    ? '<div class="score-actions"><p class="score-target">채점 대상 · <strong>' + escapeHtml(scoringTeam ? scoringTeam.name : '팀을 선택해 주세요') + '</strong></p>' +
-      '<button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
-      '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
-      (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points + '점</span></button></div>'
-    : '';
-  const scoring = question.solved
-    ? '<div class="solved-banner"><svg><use href="#i-check"></use></svg><span>' + escapeHtml(question.solvedBy ? question.solvedBy.name : '팀') + '이(가) 사건을 해결했습니다.</span></div>' +
-      '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>'
-    : '<div class="challenge-heading"><h3>어느 팀이 도전하나요?</h3><span>각 팀은 문제마다 한 번만 도전할 수 있어요</span></div>' +
+  const teamSelection = '<div class="challenge-heading"><h3>어느 팀이 도전하나요?</h3><span>각 팀은 문제마다 한 번만 도전할 수 있어요</span></div>' +
       '<div class="team-choices">' + state.teams.map(team => {
         const attempted = hasAttempted(question, team.id);
         const selected = !attempted && team.id === state.currentTeamId;
@@ -462,8 +453,17 @@ function renderQuestion() {
           (attempted ? ' attempted' : '') + '" data-team="' + escapeHtml(team.id) + '" aria-pressed="' + selected +
           '"' + (attempted ? ' disabled aria-label="' + escapeHtml(team.name) + ' 도전 완료"' : '') + '><span>' +
           escapeHtml(team.name) + '</span>' + (attempted ? '<small>도전 완료</small>' : '') + '</button>';
-      }).join('') + '</div>' +
-      (eligible
+      }).join('') + '</div>' ;
+  const scoringControls = !question.solved && eligible
+    ? '<div class="score-actions">' + teamSelection + '<p class="score-target">채점 대상 · <strong>' + escapeHtml(scoringTeam ? scoringTeam.name : '팀을 선택해 주세요') + '</strong></p>' +
+      '<button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
+      '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
+      (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points + '점</span></button></div>'
+    : '';
+  const scoring = question.solved
+    ? '<div class="solved-banner"><svg><use href="#i-check"></use></svg><span>' + escapeHtml(question.solvedBy ? question.solvedBy.name : '팀') + '이(가) 사건을 해결했습니다.</span></div>' +
+      '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>'
+    : (eligible
         ? '<p class="score-hint">' + (missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
