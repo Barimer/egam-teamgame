@@ -423,6 +423,7 @@ async function toggleClueAudio() {
 function renderQuestion() {
   const found = findQuestion(selectedQuestionId);
   if (!found) { questionDialog.close(); return; }
+  const previousScrollTop = questionDialog.open ? (byId('questionContent').querySelector('.question-body')?.scrollTop || 0) : 0;
   const category = found.category;
   const question = found.question;
   questionDialog.dataset.category = String(state.categories.findIndex(item => item.id === category.id) + 1);
@@ -440,8 +441,15 @@ function renderQuestion() {
     : question.points === null ? '배점을 정하면 점수를 기록할 수 있어요.' : '';
   const eligible = state.teams.some(team => !hasAttempted(question, team.id));
   const currentEligible = eligible && !hasAttempted(question, state.currentTeamId);
+  const scoringTeam = currentEligible ? getTeam(state.currentTeamId) : null;
   const attempts = question.attempts.length
     ? '<p class="attempt-list">도전 기록 · ' + question.attempts.map(attempt => escapeHtml(attempt.teamName) + ' ' + (attempt.correct ? '정답' : '오답')).join(' / ') + '</p>'
+    : '';
+  const scoringControls = !question.solved && eligible
+    ? '<div class="score-actions"><p class="score-target">채점 대상 · <strong>' + escapeHtml(scoringTeam ? scoringTeam.name : '팀을 선택해 주세요') + '</strong></p>' +
+      '<button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
+      '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
+      (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points + '점</span></button></div>'
     : '';
   const scoring = question.solved
     ? '<div class="solved-banner"><svg><use href="#i-check"></use></svg><span>' + escapeHtml(question.solvedBy ? question.solvedBy.name : '팀') + '이(가) 사건을 해결했습니다.</span></div>' +
@@ -456,14 +464,11 @@ function renderQuestion() {
           escapeHtml(team.name) + '</span>' + (attempted ? '<small>도전 완료</small>' : '') + '</button>';
       }).join('') + '</div>' +
       (eligible
-        ? '<div class="score-actions"><button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
-          '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
-          (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points +
-          '점</span></button></div><p class="score-hint">' + (missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
+        ? '<p class="score-hint">' + (missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
   byId('questionContent').innerHTML =
-    '<div class="modal-topline"><div class="case-meta"><span>CASE FILE</span><span>' + escapeHtml(category.name) + '</span><span>' +
+    '<div class="question-body"><div class="modal-topline"><div class="case-meta"><span>CASE FILE</span><span>' + escapeHtml(category.name) + '</span><span>' +
     points + ' POINTS</span></div><button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
     '<h2 class="question-heading" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
     '<div class="question-paper"><p class="question-paper-label">THE QUESTION</p><div class="question-text">' +
@@ -477,7 +482,8 @@ function renderQuestion() {
     '<button type="button" class="answer-toggle" data-action="toggle-answer" aria-expanded="' + answerOpen + '"' + (!question.answer.trim() ? ' disabled' : '') + '><span>' +
     (!question.answer.trim() ? '정답 미등록' : answerOpen ? '정답 가리기' : '진행자 정답 확인') + '</span><svg><use href="#i-chevron"></use></svg></button>' +
     (answerOpen ? '<p class="answer-box">' + escapeHtml(question.answer) + '</p>' : '') +
-    '<hr class="question-divider">' + scoring;
+    '<hr class="question-divider">' + scoring + '</div>' + scoringControls;
+  byId('questionContent').querySelector('.question-body').scrollTop = previousScrollTop;
   syncCluePlayer();
 }
 
