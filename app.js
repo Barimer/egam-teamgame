@@ -53,6 +53,14 @@ function id() {
 function isText(value, max, required) { return typeof value === 'string' && value.length <= max && (!required || value.trim().length > 0); }
 function isPointValue(value) { return Number.isSafeInteger(value) && value > 0 && value <= 1000000; }
 function isHalfPointValue(value) { return typeof value === 'number' && Number.isSafeInteger(value * 2); }
+function questionPromptMarkup(question) {
+  const instruction = '가사를 보고 빈칸에 들어갈 말을 맞혀 보세요.';
+  if (question.id === 'audio-1' && question.prompt.startsWith(instruction + '\n')) {
+    const lyrics = question.prompt.slice(instruction.length).replace(/^\n+/, '');
+    return '<div class="question-instruction">' + escapeHtml(instruction) + '</div><div class="question-text">' + escapeHtml(lyrics) + '</div>';
+  }
+  return '<div class="question-text">' + escapeHtml(question.prompt) + '</div>';
+}
 function questionAudio(question) {
   if (question.audio && question.audio.kind === 'local') {
     const record = audioRecords.get(question.id);
@@ -487,7 +495,7 @@ function renderQuestion() {
   byId('questionContent').innerHTML =
     '<div class="question-body"><div class="question-toolbar"><h2 class="sr-only" id="questionModalTitle">' + escapeHtml(questionTitle(category, question)) + '</h2>' +
     '<button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
-    (question.prompt.trim() ? '<div class="question-paper"><div class="question-text">' + escapeHtml(question.prompt) + '</div></div>' :
+    (question.prompt.trim() ? '<div class="question-paper">' + questionPromptMarkup(question) + '</div>' :
       !audioInfo && !imageInfo ? '<div class="question-paper"><div class="question-text question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</div></div>' : '') +
     (imageInfo ? '<figure class="visual-clue"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></figure>' : '') +
     (audioInfo ? audioPlayerMarkup() : audioMissing ? '<p class="audio-error">' +
