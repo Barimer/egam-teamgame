@@ -205,6 +205,8 @@ h1 em { color: var(--gold); font-style: normal; }
 .question-paper { padding: 10px 14px; margin: 8px 0; border: 1px solid #6c6a4d; background: #e9e1ce; color: #25312a; box-shadow: inset 0 0 0 4px #fff3; }
 .question-paper-label { margin: 0 0 3px; color: #786949; font-family: 'DM Sans', sans-serif; font-size: 10px; font-weight: 700; letter-spacing: .16em; }
 .question-text { font-size: 19px; line-height: 1.8; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question-modal[data-text-only="true"] .question-paper { padding: clamp(20px, 4vw, 48px); }
+.question-modal[data-text-only="true"] .question-text { font-size: clamp(24px, 3.5vw, 42px); line-height: 1.55; font-weight: 700; color: #17221a; }
 .question-placeholder { color: #687265; font-weight: 500; }
 .visual-clue { display: flex; justify-content: center; margin: 8px 0; padding: 6px; border: 1px solid #657a83; background: #111a1b; }
 .visual-clue img { display: block; width: auto; height: min(46dvh, 600px); max-width: 100%; object-fit: contain; }

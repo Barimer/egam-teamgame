@@ -56,6 +56,7 @@ function questionAudio(question) {
   return null;
 }
 function questionImage(question) {
+  if (question.id === 'audio-3') return { path: 'assets/images/audio-clue-50.png', alt: '카페에 들어오는 여성과 놀란 사람들의 모습' };
   return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '인물의 눈, 코와 입을 나누어 보여주는 퀴즈 사진' } : null;
 }
 function hasReadyQuestion(question) {
@@ -430,6 +431,7 @@ function renderQuestion() {
   const audioInfo = configureClueAudio(question);
   const imageInfo = questionImage(question);
   questionDialog.dataset.hasAudio = String(Boolean(audioInfo));
+  questionDialog.dataset.textOnly = String(question.id === 'audio-1' && Boolean(question.prompt.trim()) && !audioInfo && !imageInfo);
   const audioMissing = question.audio && question.audio.kind === 'local' && !audioInfo;
   const hasContent = Boolean(question.prompt.trim()) || Boolean(audioInfo) || Boolean(imageInfo);
   const ready = hasReadyQuestion(question);
