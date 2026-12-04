@@ -210,7 +210,16 @@ h1 em { color: var(--gold); font-style: normal; }
 .question-modal[data-text-only="true"] .question-text { font-size: clamp(24px, 3.5vw, 42px); line-height: 1.55; font-weight: 700; color: #17221a; }
 .question-placeholder { color: #687265; font-weight: 500; }
 .visual-clue { display: flex; justify-content: center; margin: 8px 0; padding: 6px; border: 1px solid #657a83; background: #111a1b; }
+.visual-clue-expand { display: block; max-width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.visual-clue-expand:focus-visible { outline: 3px solid #e4c681; outline-offset: 3px; }
 .visual-clue img { display: block; width: auto; height: min(46dvh, 600px); max-width: 100%; object-fit: contain; }
+.image-viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 12px; border: 0; background: #080e0df2; }
+.image-viewer::backdrop { background: #080e0df2; }
+.image-viewer[open] { display: flex; align-items: center; justify-content: center; }
+.image-viewer img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.image-viewer-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 1; display: grid; place-items: center; width: 48px; height: 48px; color: #fff; border: 1px solid #fff9; border-radius: 50%; background: #111c; cursor: pointer; }
+.image-viewer-close svg { width: 24px; height: 24px; }
+.image-viewer-close:focus-visible { outline: 3px solid #e4c681; outline-offset: 3px; }
 .audio-player { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 14px; align-items: center; margin: 13px 0; padding: 16px; border: 1px solid #855961; background: linear-gradient(125deg, #422b31, #292c24); box-shadow: inset 0 0 0 3px #ffffff05; }
 .audio-play { width: 56px; height: 56px; display: grid; place-items: center; border: 1px solid #e4c681; border-radius: 50%; color: #242a1d; background: #d2b471; box-shadow: 0 0 0 4px #d2b4711c; }
 .audio-play:hover { background: #e8ce90; }

@@ -505,7 +505,7 @@ function renderQuestion() {
     '<button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
     (question.prompt.trim() ? '<div class="question-paper">' + questionPromptMarkup(question) + '</div>' :
       !audioInfo && !imageInfo ? '<div class="question-paper"><div class="question-text question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</div></div>' : '') +
-    (imageInfo ? '<figure class="visual-clue"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></figure>' : '') +
+    (imageInfo ? '<figure class="visual-clue"><button type="button" class="visual-clue-expand" data-action="expand-image" aria-label="문제 이미지 확대 보기"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></button></figure>' : '') +
     (audioInfo ? audioPlayerMarkup() : audioMissing ? '<p class="audio-error">' +
       (audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾을 수 없습니다. 게임 설정에서 다시 등록해 주세요.') + '</p>' : '') +
     scoring + '</div>' + scoringControls;
@@ -997,6 +997,13 @@ byId('questionContent').addEventListener('click', event => {
   const teamButton = event.target.closest('[data-team]');
   const scoreButton = event.target.closest('[data-score]');
   if (action && action.dataset.action === 'close-question') questionDialog.close();
+  if (action && action.dataset.action === 'expand-image') {
+    const source = action.querySelector('img');
+    const expanded = byId('expandedClueImage');
+    expanded.src = source.src;
+    expanded.alt = source.alt;
+    byId('imageViewer').showModal();
+  }
   if (action && action.dataset.action === 'toggle-answer') { answerOpen = !answerOpen; renderQuestion(); }
   if (action && action.dataset.action === 'toggle-audio') toggleClueAudio();
   if (teamButton && !teamButton.disabled && getTeam(teamButton.dataset.team)) {
@@ -1016,6 +1023,7 @@ byId('questionContent').addEventListener('input', event => {
   clueAudio.addEventListener(eventName, syncCluePlayer));
 byId('settingsButton').addEventListener('click', openSettings);
 questionDialog.addEventListener('close', () => { clearClueAudio(); revealRankingChanges(); });
+byId('imageViewer').querySelector('.image-viewer-close').addEventListener('click', () => byId('imageViewer').close());
 settingsDialog.addEventListener('close', revealRankingChanges);
 byId('soundButton').addEventListener('click', () => {
   state.soundEnabled = state.soundEnabled === false;
