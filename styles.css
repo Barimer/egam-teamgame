@@ -493,3 +493,20 @@ h1 em { color: var(--gold); font-style: normal; }
   .header-actions { gap: 2px; }
   #historyButton { padding: 0 5px; font-size: 11px; }
 }
+
+.visual-timed-clue { display: flex; align-items: center; gap: 16px; }
+.visual-timed-clue .visual-clue { flex: 1; min-width: 0; }
+.visual-timer { flex: 0 0 150px; display: flex; flex-direction: column; gap: 8px; align-items: stretch; padding: 14px; border: 1px solid #81734f; background: #23342a; text-align: center; }
+.visual-timer p { margin: 0; color: #c8b180; font-size: 13px; }
+.visual-timer-time { color: #f3dfad; font-family: 'DM Sans', sans-serif; font-size: 32px; font-variant-numeric: tabular-nums; }
+.visual-timer-status { color: #c9d2bf; font-size: 12px; }
+.visual-timer button:disabled { opacity: .5; }
+@media (max-width: 760px) {
+  .visual-timed-clue { flex-direction: column; align-items: stretch; gap: 6px; }
+  .visual-timed-clue .visual-clue { flex: none; }
+  .visual-timer { flex: none; display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 6px; padding: 8px; }
+  .visual-timer p { grid-column: 1; }
+  .visual-timer-time { grid-column: 1; font-size: 23px; }
+  .visual-timer-status { grid-column: 2; grid-row: 1 / 3; }
+  .visual-timer button { grid-row: 1 / 3; min-height: 40px; padding: 0 10px; }
+}

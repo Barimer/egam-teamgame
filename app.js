@@ -198,6 +198,9 @@ function loadState() {
 }
 let state = loadState();
 let selectedQuestionId = null;
+let visualTimerDeadline = 0;
+let visualTimerRemaining = 30;
+let visualTimerInterval = null;
 let answerOpen = false;
 let settingsTab = 'teams';
 let teamDraft = [];
@@ -480,6 +483,34 @@ async function toggleClueAudio() {
   }
 }
 
+function syncVisualTimer() {
+  if (visualTimerDeadline) visualTimerRemaining = Math.max(0, Math.ceil((visualTimerDeadline - Date.now()) / 1000));
+  if (visualTimerDeadline && visualTimerRemaining === 0) {
+    visualTimerDeadline = 0;
+    clearInterval(visualTimerInterval);
+    visualTimerInterval = null;
+  }
+  const timer = byId('questionContent').querySelector('.visual-timer');
+  if (!timer) return;
+  timer.querySelector('.visual-timer-time').textContent = '00:' + String(visualTimerRemaining).padStart(2, '0');
+  timer.querySelector('.visual-timer-status').textContent = visualTimerRemaining === 0 ? '시간 종료' : visualTimerDeadline ? '진행 중' : '준비';
+  timer.querySelector('[data-action="start-visual-timer"]').disabled = Boolean(visualTimerDeadline);
+}
+function resetVisualTimer() {
+  clearInterval(visualTimerInterval);
+  visualTimerInterval = null;
+  visualTimerDeadline = 0;
+  visualTimerRemaining = 30;
+  syncVisualTimer();
+}
+function startVisualTimer() {
+  if (visualTimerDeadline) return;
+  visualTimerRemaining = 30;
+  visualTimerDeadline = Date.now() + 30000;
+  syncVisualTimer();
+  visualTimerInterval = setInterval(syncVisualTimer, 200);
+}
+
 function renderQuestion() {
   const found = findQuestion(selectedQuestionId);
   if (!found) { questionDialog.close(); return; }
@@ -540,7 +571,7 @@ function renderQuestion() {
     '<button class="icon-button" data-action="close-question" aria-label="문제 닫기" type="button"><svg><use href="#i-close"></use></svg></button></div>' +
     (question.prompt.trim() ? '<div class="question-paper">' + questionPromptMarkup(question) + '</div>' :
       !audioInfo && !imageInfo ? '<div class="question-paper"><div class="question-text question-placeholder">아직 등록된 문제가 없습니다.<br>게임 설정에서 문제를 입력해 주세요.</div></div>' : '') +
-    (imageInfo ? '<figure class="visual-clue"><button type="button" class="visual-clue-expand" data-action="expand-image" aria-label="문제 이미지 확대 보기"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></button></figure>' : '') +
+    (imageInfo ? ((question.id === 'visual-4' || question.id === 'visual-3') ? '<div class="visual-timed-clue">' : '') + '<figure class="visual-clue"><button type="button" class="visual-clue-expand" data-action="expand-image" aria-label="문제 이미지 확대 보기"><img src="' + escapeHtml(imageInfo.path) + '" alt="' + escapeHtml(imageInfo.alt) + '"></button></figure>' + ((question.id === 'visual-4' || question.id === 'visual-3') ? '<section class="visual-timer" aria-label="30초 타이머"><p>남은 시간</p><strong class="visual-timer-time">00:30</strong><span class="visual-timer-status" role="status">준비</span><button type="button" class="modal-primary" data-action="start-visual-timer">시작</button><button type="button" class="modal-secondary" data-action="reset-visual-timer">초기화</button></section></div>' : '') : (question.id === 'visual-3' || question.id === 'visual-4') ? '<section class="visual-timer" aria-label="30초 타이머"><p>남은 시간</p><strong class="visual-timer-time">00:30</strong><span class="visual-timer-status" role="status">준비</span><button type="button" class="modal-primary" data-action="start-visual-timer">시작</button><button type="button" class="modal-secondary" data-action="reset-visual-timer">초기화</button></section>' : '') +
     (audioInfo ? audioPlayerMarkup() : audioMissing ? '<p class="audio-error">' +
       (audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾을 수 없습니다. 게임 설정에서 다시 등록해 주세요.') + '</p>' : '') +
     scoring + '</div>' + scoringControls;
@@ -1035,6 +1066,8 @@ byId('questionContent').addEventListener('click', event => {
   const teamButton = event.target.closest('[data-team]');
   const scoreButton = event.target.closest('[data-score]');
   if (action && action.dataset.action === 'close-question') questionDialog.close();
+  if (action && action.dataset.action === 'start-visual-timer') startVisualTimer();
+  if (action && action.dataset.action === 'reset-visual-timer') resetVisualTimer();
   if (action && action.dataset.action === 'expand-image') {
     const source = action.querySelector('img');
     const expanded = byId('expandedClueImage');
@@ -1063,7 +1096,7 @@ byId('questionContent').addEventListener('input', event => {
 ['play', 'pause', 'ended', 'timeupdate', 'loadedmetadata', 'durationchange', 'error'].forEach(eventName =>
   clueAudio.addEventListener(eventName, syncCluePlayer));
 byId('settingsButton').addEventListener('click', openSettings);
-questionDialog.addEventListener('close', () => { clearClueAudio(); revealRankingChanges(); });
+questionDialog.addEventListener('close', () => { clearClueAudio(); resetVisualTimer(); revealRankingChanges(); });
 byId('imageViewer').querySelector('.image-viewer-close').addEventListener('click', () => byId('imageViewer').close());
 settingsDialog.addEventListener('close', revealRankingChanges);
 byId('soundButton').addEventListener('click', () => {
