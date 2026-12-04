@@ -3,8 +3,8 @@
 const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
 const STORAGE_KEY = 'sherlock-case-board-v2';
 const DEFAULT_IMAGE_ID = 'visual-1';
-const DEFAULT_IMAGE_PATH = 'assets/images/clue-01.png';
-const BUNDLED_CLUE_VERSION = 6;
+const DEFAULT_IMAGE_PATH = 'assets/images/visual-clue-01-v2.png';
+const BUNDLED_CLUE_VERSION = 7;
 const FIELD_MISSIONS = ['청개구리 가위바위보 (왕복 전원통과)', '네글자 이어말하기', '거꾸로 말하기 (편도)', '텔레파시 게임'];
 const SPECIAL_QUESTIONS = [
   { title: '팀 도전', points: 70, prompt: '딸기당근수박참외메론게임\n\n왕복으로 진행되며 한 명씩 통과될 때마다 +10점' },
@@ -44,7 +44,7 @@ function makeInitialState() {
           category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT :
           category.id === 'audio' && index === 3 ? FRENCH_AUDIO_PROMPT :
           category.id === 'field' ? FIELD_MISSIONS[index] : category.id === 'mystery' ? SPECIAL_QUESTIONS[index].prompt : '',
-        answer: category.id === 'visual' && index === 0 ? '구교환' : '',
+        answer: '',
         solved: false, solvedBy: null, attempts: []
       }))
     })),
@@ -80,7 +80,7 @@ function questionAudio(question) {
 }
 function questionImage(question) {
   if (question.id === 'audio-3') return { path: 'assets/images/audio-clue-50.png', alt: '카페에 들어오는 여성과 놀란 사람들의 모습' };
-  return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '인물의 눈, 코와 입을 나누어 보여주는 퀴즈 사진' } : null;
+  return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '여러 인물의 얼굴이 겹쳐진 시각 단서 이미지' } : null;
 }
 function hasReadyQuestion(question) {
   return isPointValue(question.points) && (question.prompt.trim().length > 0 || Boolean(questionAudio(question)) || Boolean(questionImage(question)));
@@ -122,6 +122,7 @@ function applyBundledClueUpdate(data) {
     question.prompt = SPECIAL_QUESTIONS[index].prompt;
     if (!question.attempts.length) question.points = SPECIAL_QUESTIONS[index].points;
   });
+  if (visual && visual.answer.trim() === '구교환') visual.answer = '';
   data.bundledClueVersion = BUNDLED_CLUE_VERSION;
   return true;
 }
