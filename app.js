@@ -4,11 +4,11 @@ const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
 const STORAGE_KEY = 'sherlock-case-board-v2';
 const DEFAULT_IMAGE_ID = 'visual-1';
 const DEFAULT_IMAGE_PATH = 'assets/images/clue-01.png';
-const BUNDLED_CLUE_VERSION = 3;
+const BUNDLED_CLUE_VERSION = 4;
 const LYRIC_PROMPT = '가사를 보고 빈칸에 들어갈 말을 맞혀 보세요.\n\n언젠가 또 그날이 온대도 / 우린 서둘러 뒤돌지 말아요\n마주보던 그대로 뒷걸음치면서 / 서로의 ____을 보아요';
-const REVERSED_AUDIO_PROMPT = '역재생 음악을 듣고 원래 노래의 제목을 맞혀 보세요.';
+const REVERSED_AUDIO_PROMPT = '역재생 음원을 듣고 원래 노래 맞히기';
 const FRENCH_AUDIO_PROMPT = '프랑스어 발음으로 읽은 한국어 가사를 듣고 노래의 제목을 맞혀 보세요.';
-const BUNDLED_AUDIO = { 'audio-3': 'assets/audio/reversed-50.mp3', 'audio-4': 'assets/audio/french-100.mp3' };
+const BUNDLED_AUDIO = { 'audio-2': 'assets/audio/reversed-50.mp3', 'audio-4': 'assets/audio/french-100.mp3' };
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 const MAX_BACKUP_BYTES = 150 * 1024 * 1024;
 const POINTS = [20, 30, 50, 100];
@@ -32,8 +32,9 @@ function makeInitialState() {
       id: category.id, name: category.name, english: category.english, icon: category.icon,
       questions: POINTS.map((points, index) => ({
         id: category.id + '-' + (index + 1), points: categoryIndex === 3 ? null : points,
-        title: '', prompt: category.id === 'audio' && index === 0 ? LYRIC_PROMPT :
-          category.id === 'audio' && index === 2 ? REVERSED_AUDIO_PROMPT :
+        title: category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT : '',
+        prompt: category.id === 'audio' && index === 0 ? LYRIC_PROMPT :
+          category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT :
           category.id === 'audio' && index === 3 ? FRENCH_AUDIO_PROMPT : '',
         answer: category.id === 'visual' && index === 0 ? '구교환' : '',
         solved: false, solvedBy: null, attempts: []
@@ -89,11 +90,18 @@ function applyBundledClueUpdate(data) {
       if (!audio.prompt.trim()) audio.prompt = LYRIC_PROMPT;
       if (audio.answer === '우주를 줄게') audio.answer = '';
     }
-    const audio50 = questions.find(question => question.id === 'audio-3');
-    if (audio50 && !audio50.prompt.trim()) audio50.prompt = REVERSED_AUDIO_PROMPT;
   }
-  const audio100 = questions.find(question => question.id === 'audio-4');
-  if (audio100 && !audio100.prompt.trim()) audio100.prompt = FRENCH_AUDIO_PROMPT;
+  if (!Number.isSafeInteger(data.bundledClueVersion) || data.bundledClueVersion < 3) {
+    const audio100 = questions.find(question => question.id === 'audio-4');
+    if (audio100 && !audio100.prompt.trim()) audio100.prompt = FRENCH_AUDIO_PROMPT;
+  }
+  const audio30 = questions.find(question => question.id === 'audio-2');
+  const audio50 = questions.find(question => question.id === 'audio-3');
+  if (audio30) {
+    if (!audio30.title.trim()) audio30.title = REVERSED_AUDIO_PROMPT;
+    if (!audio30.prompt.trim()) audio30.prompt = REVERSED_AUDIO_PROMPT;
+  }
+  if (audio50 && audio50.prompt.trim() === '역재생 음악을 듣고 원래 노래의 제목을 맞혀 보세요.') audio50.prompt = '';
   data.bundledClueVersion = BUNDLED_CLUE_VERSION;
   return true;
 }
