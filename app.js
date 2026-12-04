@@ -2,8 +2,6 @@
 
 const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
 const STORAGE_KEY = 'sherlock-case-board-v2';
-const DEFAULT_AUDIO_ID = 'audio-1';
-const DEFAULT_AUDIO_PATH = 'assets/audio/clue-01.mp3';
 const DEFAULT_IMAGE_ID = 'visual-1';
 const DEFAULT_IMAGE_PATH = 'assets/images/clue-01.png';
 const BUNDLED_CLUE_VERSION = 1;
@@ -55,7 +53,7 @@ function questionAudio(question) {
     return record && record.revision === question.audio.revision && record.blob instanceof Blob
       ? { kind: 'local', record } : null;
   }
-  return question.id === DEFAULT_AUDIO_ID ? { kind: 'bundled', path: DEFAULT_AUDIO_PATH } : null;
+  return null;
 }
 function questionImage(question) {
   return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '인물의 눈, 코와 입을 나누어 보여주는 퀴즈 사진' } : null;
@@ -66,7 +64,7 @@ function hasReadyQuestion(question) {
 function applyBundledClueUpdate(data) {
   if (Number.isSafeInteger(data.bundledClueVersion) && data.bundledClueVersion >= BUNDLED_CLUE_VERSION) return false;
   const questions = data.categories.flatMap(category => category.questions);
-  const audio = questions.find(question => question.id === DEFAULT_AUDIO_ID);
+  const audio = questions.find(question => question.id === 'audio-1');
   const visual = questions.find(question => question.id === DEFAULT_IMAGE_ID);
   if (audio) audio.answer = '우주를 줄게';
   if (visual) visual.answer = '구교환';
@@ -639,7 +637,7 @@ function audioEditorStatus(question) {
     if (questionAudio(question)) return '등록됨 · ' + question.audio.name;
     return audioLibraryStatus === 'loading' ? '저장된 음원을 불러오는 중입니다.' : '저장된 음원을 찾지 못했습니다. 다시 선택해 주세요.';
   }
-  return question.id === DEFAULT_AUDIO_ID ? '기본 음원 등록됨' : '등록된 음원이 없습니다.';
+  return '등록된 음원이 없습니다.';
 }
 function audioEditorMarkup(category, question, index) {
   const custom = question.audio && question.audio.kind === 'local';
@@ -649,7 +647,7 @@ function audioEditorMarkup(category, question, index) {
     'data-audio-question="' + escapeHtml(question.id) + '" aria-label="' + escapeHtml(category.name) + ' 문제 ' + (index + 1) +
     ' 음원 파일">음원 선택</label><button type="button" class="modal-secondary audio-remove" data-audio-remove="' +
     escapeHtml(question.id) + '"' + (custom ? '' : ' hidden') + '>' +
-    (question.id === DEFAULT_AUDIO_ID ? '기본 음원 복원' : '음원 삭제') + '</button></div>' +
+    '음원 삭제</button></div>' +
     '<p class="audio-upload-note">음원은 25MB 이하로 선택해 주세요. 이 브라우저에 저장되며 게임 백업에도 포함됩니다.</p></div>';
 }
 function renderQuestionsEditor() {
@@ -733,7 +731,7 @@ async function removeQuestionAudio(questionId) {
     renderBoard();
     if (questionDialog.open && selectedQuestionId === questionId) renderQuestion();
     refreshAudioEditor(found.question);
-    showToast(questionId === DEFAULT_AUDIO_ID ? '기본 음원을 복원했습니다.' : '음원을 삭제했습니다.');
+    showToast('음원을 삭제했습니다.');
   } catch (error) {
     console.warn('음원 삭제 실패', error);
     showToast('음원을 삭제하지 못했습니다.');
