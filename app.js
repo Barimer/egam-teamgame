@@ -79,6 +79,7 @@ function questionAudio(question) {
   return BUNDLED_AUDIO[question.id] ? { kind: 'bundled', path: BUNDLED_AUDIO[question.id] } : null;
 }
 function questionImage(question) {
+  if (question.id === 'visual-4') return { path: 'assets/images/visual-clue-100.png', alt: '교실에서 학생들이 여러 활동을 하는 그림' };
   if (question.id === 'audio-3') return { path: 'assets/images/audio-clue-50.png', alt: '카페에 들어오는 여성과 놀란 사람들의 모습' };
   return question.id === DEFAULT_IMAGE_ID ? { path: DEFAULT_IMAGE_PATH, alt: '여러 인물의 얼굴이 겹쳐진 시각 단서 이미지' } : null;
 }
