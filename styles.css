@@ -118,6 +118,10 @@ h1 em { color: var(--gold); font-style: normal; }
 .case-tile .points { display: inline-flex; align-items: baseline; gap: 7px; font-family: 'Playfair Display', Georgia, serif; font-size: 29px; line-height: 1; font-weight: 600; }
 .case-tile .case-number { color: #a8aa9c; font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 700; }
 .case-tile .pts { color: #ac9a6e; font-size: 8px; font-weight: 700; letter-spacing: .15em; margin-top: 6px; }
+.case-tile .special-tile-content .points { flex-direction: column; align-items: center; gap: 5px; }
+.case-tile .special-name { font-family: 'Noto Sans KR', sans-serif; font-size: clamp(11px, 1.4vw, 16px); line-height: 1.25; text-align: center; word-break: keep-all; }
+.case-tile .special-points { font-size: clamp(18px, 2.2vw, 28px); }
+.case-tile .special-mic { width: 17px; height: 17px; vertical-align: middle; }
 .case-tile.solved { color: #829085; background: #1c2922; border-color: #324238; }
 .case-tile.solved:disabled { cursor: default; }
 .case-tile.solved .points { font-family: 'Noto Sans KR', sans-serif; font-size: 13px; font-weight: 500; }
@@ -263,6 +267,8 @@ h1 em { color: var(--gold); font-style: normal; }
 .score-action.wrong:hover { background: #754a40; }
 .score-action.correct { color: #17241d; border-color: #c6b071; background: #cfb677; }
 .score-action.correct:hover { background: #e0c990; }
+.special-award-label, .special-award-select, .special-award-submit { grid-column: 1 / -1; }
+.special-award-label { color: #e1d4b5; font-size: 13px; }
 .score-hint { color: #aab7a8; margin: 12px 0 0; font-size: 11px; line-height: 1.6; }
 .attempt-list { color: #a6b4a6; font-size: 11px; margin: 10px 0 0; line-height: 1.5; }
 .solved-banner { display: flex; align-items: center; gap: 11px; padding: 16px; color: #d7e7d6; background: #2c4634; border: 1px solid #567661; font-size: 14px; }

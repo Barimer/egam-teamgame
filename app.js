@@ -4,8 +4,14 @@ const LEGACY_STORAGE_KEY = 'sherlock-case-board-v1';
 const STORAGE_KEY = 'sherlock-case-board-v2';
 const DEFAULT_IMAGE_ID = 'visual-1';
 const DEFAULT_IMAGE_PATH = 'assets/images/clue-01.png';
-const BUNDLED_CLUE_VERSION = 5;
+const BUNDLED_CLUE_VERSION = 6;
 const FIELD_MISSIONS = ['청개구리 가위바위보 (왕복 전원통과)', '네글자 이어말하기', '거꾸로 말하기 (편도)', '텔레파시 게임'];
+const SPECIAL_QUESTIONS = [
+  { title: '팀 도전', points: 70, prompt: '딸기당근수박참외메론게임\n\n왕복으로 진행되며 한 명씩 통과될 때마다 +10점' },
+  { title: '팀장 도전', points: 50, prompt: '양자택일 (팀장도전)\n\n1. 럭키드로우에 본인 숫자 +4장 (나 혼자만~~ 상품 뽑힐 확률 증가!!!!)\n\n2. 우리팀 점수 +40점 (우린 하나야 !!)' },
+  { title: '이감 퀴즈', points: 50, prompt: '옛날에 운영하던 이감 유튜브명은 무엇일까요?' },
+  { title: '노래 한 소절', points: 150, prompt: '자신있는 노래 불러주세요!!!' }
+];
 const LYRIC_PROMPT = '가사를 보고 빈칸에 들어갈 말을 맞혀 보세요.\n\n언젠가 또 그날이 온대도 / 우린 서둘러 뒤돌지 말아요\n마주보던 그대로 뒷걸음치면서 / 서로의 ____을 보아요';
 const REVERSED_AUDIO_PROMPT = '역재생 음원을 듣고 원래 노래 맞히기';
 const FRENCH_AUDIO_PROMPT = '프랑스어 발음으로 읽은 한국어 가사를 듣고 노래의 제목을 맞혀 보세요.';
@@ -32,12 +38,12 @@ function makeInitialState() {
     categories: DEFAULT_CATEGORIES.map((category, categoryIndex) => ({
       id: category.id, name: category.name, english: category.english, icon: category.icon,
       questions: POINTS.map((points, index) => ({
-        id: category.id + '-' + (index + 1), points: categoryIndex === 3 ? null : points,
-        title: category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT : '',
+        id: category.id + '-' + (index + 1), points: category.id === 'mystery' ? SPECIAL_QUESTIONS[index].points : points,
+        title: category.id === 'mystery' ? SPECIAL_QUESTIONS[index].title : category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT : '',
         prompt: category.id === 'audio' && index === 0 ? LYRIC_PROMPT :
           category.id === 'audio' && index === 1 ? REVERSED_AUDIO_PROMPT :
           category.id === 'audio' && index === 3 ? FRENCH_AUDIO_PROMPT :
-          category.id === 'field' ? FIELD_MISSIONS[index] : '',
+          category.id === 'field' ? FIELD_MISSIONS[index] : category.id === 'mystery' ? SPECIAL_QUESTIONS[index].prompt : '',
         answer: category.id === 'visual' && index === 0 ? '구교환' : '',
         solved: false, solvedBy: null, attempts: []
       }))
@@ -106,8 +112,16 @@ function applyBundledClueUpdate(data) {
     }
     if (audio50 && audio50.prompt.trim() === '역재생 음악을 듣고 원래 노래의 제목을 맞혀 보세요.') audio50.prompt = '';
   }
-  const field = data.categories.find(category => category.id === 'field');
-  if (field) field.questions.forEach((question, index) => { question.prompt = FIELD_MISSIONS[index]; });
+  if (!Number.isSafeInteger(data.bundledClueVersion) || data.bundledClueVersion < 5) {
+    const field = data.categories.find(category => category.id === 'field');
+    if (field) field.questions.forEach((question, index) => { question.prompt = FIELD_MISSIONS[index]; });
+  }
+  const mystery = data.categories.find(category => category.id === 'mystery');
+  if (mystery) mystery.questions.forEach((question, index) => {
+    question.title = SPECIAL_QUESTIONS[index].title;
+    question.prompt = SPECIAL_QUESTIONS[index].prompt;
+    if (!question.attempts.length) question.points = SPECIAL_QUESTIONS[index].points;
+  });
   data.bundledClueVersion = BUNDLED_CLUE_VERSION;
   return true;
 }
@@ -230,6 +244,11 @@ function nextEligibleTeam(question, teamId, includeCurrent) {
 }
 function scoreText(score) { return new Intl.NumberFormat('ko-KR').format(score); }
 function pointLabel(question) { return question.points === null ? '??' : String(question.points); }
+function boardPointLabel(question) {
+  if (question.id === 'mystery-1') return '0 ~ 70';
+  if (question.id === 'mystery-2') return '?';
+  return pointLabel(question);
+}
 function questionTitle(category, question) {
   return question.title.trim() || '문제 ' + (category.questions.findIndex(item => item.id === question.id) + 1);
 }
@@ -239,17 +258,18 @@ function renderBoard() {
   board.innerHTML = state.categories.map((category, categoryIndex) => {
     const tiles = category.questions.map((question, questionIndex) => {
       const exhausted = !question.solved && state.teams.every(team => hasAttempted(question, team.id));
-      const points = pointLabel(question);
-      const caseNumber = categoryIndex === 3 ? questionIndex + 1 : null;
-      const statusPrefix = caseNumber === null ? '' : caseNumber + ' · ';
-      const pointsContent = caseNumber === null ? points :
-        '<span class="case-number">' + caseNumber + '</span><span>' + points + '</span>';
+      const points = boardPointLabel(question);
+      const isSpecial = category.id === 'mystery';
+      const statusPrefix = '';
+      const pointsContent = isSpecial ? '<span class="special-name">' + escapeHtml(questionTitle(category, question)) +
+        (question.id === 'mystery-4' ? ' <svg class="special-mic" aria-label="마이크"><use href="#i-mic"></use></svg>' : '') +
+        '</span><span class="special-points">' + escapeHtml(points) + '</span>' : points;
       const label = escapeHtml(category.name + ' ' + questionTitle(category, question) + ' ' +
         (question.points === null ? '배점 미정 ' : points + '점 ') + (question.solved ? '해결 완료' : exhausted ? '모든 팀 도전 완료, 문제 보기' : '문제 열기'));
       const inside = question.solved
         ? '<svg><use href="#i-check"></use></svg><span class="points">' + statusPrefix + '해결 완료</span><span class="pts">' + points + ' POINTS</span>'
         : exhausted ? '<span class="tile-content"><span class="points">' + statusPrefix + '도전 종료</span><span class="pts">' + points + ' POINTS</span></span>'
-        : '<span class="tile-content"><span class="points">' + pointsContent + '</span><span class="pts">POINTS</span></span>';
+        : '<span class="tile-content' + (isSpecial ? ' special-tile-content' : '') + '"><span class="points">' + pointsContent + '</span><span class="pts">POINTS</span></span>';
       return '<div class="tile-wrap" data-magnetic><button type="button" class="case-tile' + (question.solved ? ' solved' : exhausted ? ' exhausted' : '') +
         '" data-question="' + escapeHtml(question.id) + '" aria-label="' + label + '"' + (question.solved ? ' disabled' : '') + '>' + inside + '</button></div>';
     }).join('');
@@ -493,17 +513,24 @@ function renderQuestion() {
           '"' + (attempted ? ' disabled aria-label="' + escapeHtml(team.name) + ' 도전 완료"' : '') + '><span>' +
           escapeHtml(team.name) + '</span>' + (attempted ? '<small>도전 완료</small>' : '') + '</button>';
       }).join('') + '</div>' ;
+  const specialAward = question.id === 'mystery-1' || question.id === 'mystery-2';
+  const awardOptions = question.id === 'mystery-1'
+    ? Array.from({ length: 8 }, (_, index) => '<option value="' + (index * 10) + '">' + (index * 10) + '점 (' + index + '명 통과)</option>').join('')
+    : '<option value="0">럭키드로우 +4장 · 0점</option><option value="40">우리 팀 +40점</option>';
   const scoringControls = !question.solved && eligible
     ? '<div class="score-actions">' + teamSelection + '<p class="score-target">채점 대상 · <strong>' + escapeHtml(scoringTeam ? scoringTeam.name : '팀을 선택해 주세요') + '</strong></p>' +
+      (specialAward ? '<label class="special-award-label" for="specialAward">' + (question.id === 'mystery-1' ? '통과 인원에 따른 점수' : '팀장의 선택') + '</label>' +
+      '<select class="field special-award-select" id="specialAward">' + awardOptions + '</select><button type="button" class="score-action correct special-award-submit" data-score="award"' +
+      (!currentEligible || !ready ? ' disabled' : '') + '>선택한 결과 기록</button>' :
       '<button type="button" class="score-action wrong" data-score="wrong"' + (!currentEligible || !ready ? ' disabled' : '') +
       '>오답 <span>−' + penalty + '점</span></button><button type="button" class="score-action correct" data-score="correct"' +
-      (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points + '점</span></button></div>'
+      (!currentEligible || !ready ? ' disabled' : '') + '>정답 <span>+' + points + '점</span></button>') + '</div>'
     : '';
   const scoring = question.solved
     ? '<div class="solved-banner"><svg><use href="#i-check"></use></svg><span>' + escapeHtml(question.solvedBy ? question.solvedBy.name : '팀') + '이(가) 사건을 해결했습니다.</span></div>' +
       '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>'
     : (eligible
-        ? '<p class="score-hint">' + (missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
+        ? '<p class="score-hint">' + (specialAward ? '결과를 선택하고 기록해 주세요.' : missingHint || '오답이면 배점의 절반이 감점되고, 도전하지 않은 다음 팀에 기회가 넘어갑니다. 각 팀의 감점은 동일하며, 정답 배점은 유지됩니다.') + '</p>'
         : '<div class="no-attempts">모든 팀이 이 문제에 도전했습니다. 다른 사건을 선택해 주세요.</div>' +
           '<button class="modal-secondary question-close" data-action="close-question" type="button">사건 보드로 돌아가기</button>') + attempts;
   byId('questionContent').innerHTML =
@@ -519,7 +546,7 @@ function renderQuestion() {
   syncCluePlayer();
 }
 
-function scoreQuestion(correct) {
+function scoreQuestion(correct, award) {
   if (Date.now() - lastScoredAt < 400) return;
   const found = findQuestion(selectedQuestionId);
   const team = getTeam(state.currentTeamId);
@@ -527,7 +554,9 @@ function scoreQuestion(correct) {
   const question = found.question;
   if (!hasReadyQuestion(question) || (!question.prompt.trim() && !questionImage(question) && clueAudio.error)) { showToast('먼저 문제 또는 음원과 배점을 확인해 주세요.'); return; }
   if (hasAttempted(question, team.id)) { showToast('이미 이 문제에 도전한 팀입니다.'); return; }
-  const delta = correct ? question.points : -(question.points / 2);
+  if (award !== undefined && !(question.id === 'mystery-1' && Number.isInteger(award) && award >= 0 && award <= 70 && award % 10 === 0) &&
+      !(question.id === 'mystery-2' && (award === 0 || award === 40))) return;
+  const delta = award !== undefined ? award : correct ? question.points : -(question.points / 2);
   if (Math.abs(team.score + delta) > 10000000) { showToast('점수의 허용 범위를 초과했습니다.'); return; }
   lastScoredAt = Date.now();
   const event = { id: id(), teamId: team.id, teamName: team.name, questionId: question.id, title: questionTitle(found.category, question),
@@ -543,7 +572,8 @@ function scoreQuestion(correct) {
   render();
   playScoreSound(correct);
   showScoreEffect(correct, team.name, Math.abs(delta));
-  showToast(team.name + (correct ? ' 정답! ' : ' 오답. ') + (correct ? '+' : '−') + scoreText(Math.abs(delta)) + '점');
+  showToast(award !== undefined ? team.name + ' 결과 기록: +' + scoreText(delta) + '점' :
+    team.name + (correct ? ' 정답! ' : ' 오답. ') + (correct ? '+' : '−') + scoreText(Math.abs(delta)) + '점');
 }
 
 function playScoreSound(correct) {
@@ -1018,7 +1048,10 @@ byId('questionContent').addEventListener('click', event => {
     renderRanking();
     renderQuestion();
   }
-  if (scoreButton) scoreQuestion(scoreButton.dataset.score === 'correct');
+  if (scoreButton) {
+    if (scoreButton.dataset.score === 'award') scoreQuestion(true, Number(byId('specialAward').value));
+    else scoreQuestion(scoreButton.dataset.score === 'correct');
+  }
 });
 byId('questionContent').addEventListener('input', event => {
   if (!event.target.classList.contains('audio-seek') || !Number.isFinite(clueAudio.duration) || clueAudio.duration <= 0) return;
